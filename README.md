@@ -66,7 +66,7 @@ Wi-Fi ağı) çalıştırın. Başkasına ait bir ağda tarama veya izleme yapma
 
 ## Geliştirici
 
-Yazılım Mühendisliği, 3. sınıf — [isim buraya]
+Yazılım Mühendisliği, 3. sınıf — Medine Gül Enser
 
 ## Lisans
 
