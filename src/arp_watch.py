@@ -81,6 +81,47 @@ def handle_packet(packet) -> None:
 
         ip_mac_table[ip] = mac
 
+def tespit_et(
+    olaylar: list[dict],
+    pencere_sn: float = 60.0,
+    esik_degisim: int = 2,
+) -> list[dict]:
+    """
+    Simüle edilmiş ARP olayları için test fonksiyonu:
+    olaylar: [{"ip": "...", "mac": "...", "zaman": 1000.0}, ...]
+    """
+    son_mac: dict[str, str] = {}
+    degisim_zamanlari: dict[str, list[float]] = defaultdict(list)
+    bulunanlar: list[dict] = []
+
+    sirali_olaylar = sorted(olaylar, key=lambda o: float(o["zaman"]))
+
+    for olay in sirali_olaylar:
+        ip = olay["ip"]
+        mac = olay["mac"]
+        zaman = float(olay["zaman"])
+
+        if ip not in son_mac:
+            son_mac[ip] = mac
+            continue
+
+        if son_mac[ip] != mac:
+            degisim_zamanlari[ip].append(zaman)
+            degisim_zamanlari[ip] = [
+                t for t in degisim_zamanlari[ip] if zaman - t <= pencere_sn
+            ]
+            son_mac[ip] = mac
+
+            if len(degisim_zamanlari[ip]) >= esik_degisim:
+                if not any(b["ip"] == ip for b in bulunanlar):
+                    bulunanlar.append({
+                        "ip": ip,
+                        "tur": "ARP_SPOOF_SUPHESI",
+                        "degisim_sayisi": len(degisim_zamanlari[ip]),
+                        "zaman": zaman,
+                    })
+
+    return bulunanlar
 
 def main() -> None:
     if len(sys.argv) != 2:
