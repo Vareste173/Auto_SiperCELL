@@ -29,6 +29,7 @@ import volume_anomaly_watch
 import arp_watch
 import dns_spoof_watch
 import risk_engine
+import tepki_motoru
 
 from traffic_simulator import (
     etiketli_veri_seti_uret,
@@ -84,7 +85,16 @@ if __name__ == "__main__":
     print(f"Toplam ham tespit sayısı (1. katman çıktısı): {len(tum_tespitler)}\n")
 
     # --- 3. Adım: 2. katman -- risk puanlama ---
-    risk_sonuclari = risk_engine.risk_hesapla(tum_tespitler)
+    #
+    # ÖĞRENME NOTU (whitelist örneği): "192.168.1.50", arp_normal_senaryosu_uret
+    # ile üretilen, MAC'i hiç değişmeyen sabit bir cihaz. Burada onu "biz
+    # zaten güveniyoruz" diye işaretliyoruz -- gerçek üründe bu, kullanıcının
+    # web arayüzünden "bu cihaza güveniyorum" diyerek işaretlediği bir liste
+    # olurdu. Zaten masum olduğu için sonucu değiştirmeyecek, ama mekanizmanın
+    # çalıştığını göstermek için burada tutuyoruz.
+    guvenilir_ipler = {"192.168.1.50"}
+
+    risk_sonuclari = risk_engine.risk_hesapla(tum_tespitler, guvenilir_ipler=guvenilir_ipler)
 
     risk_engine.rapor_yazdir(risk_sonuclari)
 
@@ -98,3 +108,6 @@ if __name__ == "__main__":
             print(f"  {ip}: YAKALANDI -> Puan {bilgi['puan']}, Seviye {bilgi['seviye']}")
         else:
             print(f"  {ip}: KAÇIRILDI (risk motorunda hiç görünmüyor!)")
+
+    # --- 5. Adım: 3. katman -- tepki (bildirim + loglama + simüle aksiyon) ---
+    tepki_motoru.tepki_ver(risk_sonuclari)

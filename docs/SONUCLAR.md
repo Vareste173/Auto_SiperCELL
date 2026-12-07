@@ -1,4 +1,4 @@
-# Doğruluk Sonuçları (1. ve 2. Katman)
+# Doğruluk Sonuçları (1., 2. ve 3. Katman)
 
 Bu belge, `src/evaluate.py` ve `src/coklu_test.py` ile elde edilen test
 sonuçlarını özetler. Testler, gerçek bir ağ yerine **etiketli yapay trafik**
@@ -166,13 +166,83 @@ kullanması gerektiği not edildi. Düzeltme sonrası `pipeline.py` yeniden
 çalıştırıldı ve `192.168.1.1` için beklenen `Puan: 50, Seviye: YUKSEK`
 sonucu doğrulandı.
 
-## Sonraki Adımlar (3. Katman)
+## 3. Katman — Tepki (Bildirim, Loglama, Simüle Aksiyon)
 
-1. ve 2. Katman tamamlandı. Kalan kısım:
-- **3. Katman (Tepki):** Kullanıcıya bildirim, yüksek riskte otomatik
-  izolasyon, olay kaydı (loglama).
+2. Katman'dan gelen risk puanı/seviyesi tek başına yeterli değildir —
+   sistemin "bu bilgiyle ne yapacağız" sorusuna da cevap vermesi gerekir.
+   `src/tepki_motoru.py`, bu katmanı üstlenir.
+
+### Yöntem
+
+- **Aksiyon eşleştirmesi:** Her risk seviyesine sabit bir aksiyon atanır:
+  `DUSUK → IZLE` (sadece logla, kullanıcıyı rahatsız etme),
+  `ORTA → UYAR` (kullanıcıya bildirim gönder),
+  `YUKSEK → ENGELLE` (kullanıcıya bildir + otomatik izolasyonu simüle et).
+- **Kanıt tabanlı bildirim metni:** 2. Katman'a eklenen `kanitlar` alanı
+  (bkz. aşağı), her tespit türüne özel bir şablonla okunabilir bir cümleye
+  çevrilir (örn. *"port 22 üzerinde 8 başarısız giriş denemesi"*). Böylece
+  kullanıcı sadece "şüpheli" değil, **neden** şüpheli olduğunu da görür —
+  bu, hem raporun inandırıcılığını artırır hem de ileride kurulacak web
+  arayüzünün bildirim metinlerinin temelini oluşturur.
+- **Kalıcı olay kaydı (log):** Her bildirim, zaman damgasıyla birlikte
+  `olay_kayitlari.log` dosyasına eklenir (append, üzerine yazılmaz). Bu,
+  gerçek bir sistemde "audit log" görevi görecek mekanizmanın ilk halidir.
+- **Simüle edilmiş izolasyon:** YUKSEK seviyede ek bir "otomatik izolasyon"
+  kararı üretilip loglanır. **Bilinçli bir sınır:** bu, gerçek ağda hiçbir
+  cihazı bloklamaz — sadece kararı kaydeder. Gerçek bir engelleme (örn.
+  router/modem seviyesinde bir kural eklemek) MVP'nin kapsamı dışındadır
+  ve dokümante edilmiş bir sonraki adımdır.
+
+### 2. Katman'a eklenen iki destekleyici yetenek
+
+3. Katman'ı anlamlı kılmak için 2. Katman'a (`risk_engine.py`) şu iki
+   özellik eklendi:
+
+1. **Kanıt toplama (`kanitlar`):** Her IP için, o puanı oluşturan ham
+   tespit sözlükleri saklanır. Önceden risk motoru sadece "hangi türler
+   tetiklendi" diyordu; artık "hangi somut olaylar" sorusuna da cevap
+   verebiliyor.
+2. **Güvenilir cihaz listesi (whitelist, `guvenilir_ipler`):** Bu kümedeki
+   IP'lerden gelen tespitler risk motoruna hiç dahil edilmez. Gerçek
+   üründe bu, kullanıcının web arayüzünden "bu cihaza güveniyorum" diyerek
+   işaretlediği cihazlardan oluşur. `pipeline.py`'de örnek olarak sabit
+   MAC'li bir cihaz (`192.168.1.50`) güvenilir işaretlendi ve test
+   sonucunda bu IP'nin ne risk tablosunda ne de tepki raporunda hiç
+   göründüğü doğrulandı — mekanizma beklendiği gibi çalışıyor.
+
+*(Not: zaman tabanlı bir üçüncü iyileştirme olarak, her IP için
+`son_gorulme_zamani` alanı da eklendi; ancak "risk puanının zamanla
+sönmesi" gibi tam bir zaman-bazlı davranış henüz uygulanmadı — bu, sistem
+sürekli/canlı çalışmaya başladığında ele alınacak bir sonraki adım olarak
+not edildi.)*
+
+### Uçtan uca doğrulama (`src/pipeline.py` + `src/tepki_motoru.py`)
+
+`pipeline.py` çalıştırıldığında: 1. Katman tüm modülleri çalıştırır → 2.
+Katman risk puanlarını hesaplar (whitelist uygulanmış halde) → 3. Katman
+her IP için bir bildirim üretip konsola yazar ve log dosyasına kaydeder.
+
+Son çalıştırmada doğrulanan davranışlar:
+- Tüm gerçek saldırganlar doğru seviyede "YAKALANDI" (bkz. 2. Katman
+  bölümündeki tablo).
+- Her YUKSEK seviyeli IP için hem bildirim hem "simüle izolasyon" kaydı
+  üretildi ve log dosyasına yazıldı.
+- Güvenilir işaretlenen cihaz (`192.168.1.50`) hem risk tablosunda hem
+  tepki raporunda tamamen görünmez oldu — whitelist'in doğru çalıştığının
+  kanıtı.
+- Log dosyası her çalıştırmada önceki kayıtların üzerine yazmadı, yeni
+  satırlar olarak eklendi (zaman damgalarıyla ayırt edilebilir iki ayrı
+  test koşusu log dosyasında yan yana görüldü).
+
+## Sonraki Adımlar
+
+1., 2. ve 3. Katman tamamlandı. Kalan kısım:
 - Gerçek sanal makine/izole test ağı üzerinde uçtan uca doğrulama.
-- Basit web arayüzü (HTML/CSS/JS).
+- Basit web arayüzü (HTML/CSS/JS) — tepki_motoru.py'nin ürettiği bildirim
+  metinleri ve risk tablosu, bu arayüzün veri kaynağı olacak.
+- Risk puanına zaman bazlı sönme (decay) eklenmesi, gerçek
+  engelleme/izolasyon mekanizması (modem/router entegrasyonu) gibi
+  bilinçli olarak MVP kapsamı dışında bırakılan konular.
 
 Bu adımlar tamamlandığında, uçtan uca sistemin doğruluğu yeniden
 test edilip bu belge güncellenecektir.

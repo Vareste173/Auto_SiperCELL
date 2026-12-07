@@ -53,21 +53,64 @@ def _ip_al(tespit: dict) -> str:
     return tespit.get("src_ip") or tespit.get("ip")
 
 
-def risk_hesapla(tum_tespitler: list[dict]) -> dict[str, dict]:
+def _zaman_al(tespit: dict) -> float | None:
+    """
+    ÖĞRENME NOTU: Tespit sözlüklerinde zaman bilgisi her modülde AYNI isimle
+    tutulmuyor -- çoğu modül 'pencere_baslangic' kullanıyor, ama
+    dns_spoof_watch doğrudan 'zaman' kullanıyor. Bu da aslında bir önceki
+    "sihirli string" hatasıyla aynı aile: farklı yazılmış modüller arasında
+    isimlendirme tutarsızlığı. Burada ikisini de deniyoruz, hiçbiri yoksa
+    None dönüyoruz.
+    """
+    return tespit.get("pencere_baslangic", tespit.get("zaman"))
+
+
+def risk_hesapla(
+    tum_tespitler: list[dict],
+    guvenilir_ipler: set[str] | None = None,
+) -> dict[str, dict]:
     """
     tum_tespitler: farklı modüllerden gelen tüm tespit sözlüklerinin
     birleştirilmiş listesi.
 
-    Döndürür: {ip: {"puan": int, "seviye": str, "tetiklenen_turler": set}}
+    guvenilir_ipler: (ÖĞRENME NOTU -- whitelist) Bilinen/güvenilir cihazların
+    (örn. kendi modeminiz, kendi DNS sunucunuz) IP'leri. Bu kümede olan bir
+    IP'den gelen tespitler TAMAMEN göz ardı edilir -- yani bu cihazlar risk
+    motoruna hiç girmez. Gerçek üründe bu liste, kullanıcının web arayüzünden
+    "bu cihaza güveniyorum" diyerek işaretlediği cihazlardan oluşur.
+
+    Döndürür: {
+        ip: {
+            "puan": int,
+            "seviye": str,
+            "tetiklenen_turler": set,
+            "kanitlar": list[dict],       # bu puanı oluşturan ham tespitler
+            "son_gorulme_zamani": float | None,  # en son ne zaman tetiklendi
+        }
+    }
     """
+    guvenilir_ipler = guvenilir_ipler or set()
+
     ip_bazli_turler: dict[str, set[str]] = defaultdict(set)
+    ip_bazli_kanitlar: dict[str, list[dict]] = defaultdict(list)
+    ip_bazli_son_gorulme: dict[str, float] = {}
 
     for tespit in tum_tespitler:
         ip = _ip_al(tespit)
         tur = tespit.get("tur")
         if ip is None or tur is None:
             continue
+        if ip in guvenilir_ipler:
+            continue  # güvenilir cihaz -- risk motoruna dahil edilmiyor
+
         ip_bazli_turler[ip].add(tur)
+        ip_bazli_kanitlar[ip].append(tespit)
+
+        zaman = _zaman_al(tespit)
+        if zaman is not None:
+            onceki = ip_bazli_son_gorulme.get(ip)
+            if onceki is None or zaman > onceki:
+                ip_bazli_son_gorulme[ip] = zaman
 
     sonuc: dict[str, dict] = {}
 
@@ -94,6 +137,8 @@ def risk_hesapla(tum_tespitler: list[dict]) -> dict[str, dict]:
             "puan": toplam_puan,
             "seviye": seviye,
             "tetiklenen_turler": turler,
+            "kanitlar": ip_bazli_kanitlar[ip],
+            "son_gorulme_zamani": ip_bazli_son_gorulme.get(ip),
         }
 
     return sonuc
