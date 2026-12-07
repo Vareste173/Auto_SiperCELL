@@ -1,4 +1,4 @@
-# Doğruluk Sonuçları (1. Katman — Algılama)
+# Doğruluk Sonuçları (1. ve 2. Katman)
 
 Bu belge, `src/evaluate.py` ve `src/coklu_test.py` ile elde edilen test
 sonuçlarını özetler. Testler, gerçek bir ağ yerine **etiketli yapay trafik**
@@ -74,14 +74,105 @@ ARP seviyesinde tespit edilen şey, saldırganın kendi IP'si değil,
 ARP tespiti, diğer modüllerin "saldırgan IP" listesiyle doğrudan
 birleştirilmemiş, ayrı bir senaryo olarak değerlendirilmiştir.
 
-## Sonraki Adımlar (2. ve 3. Katman)
+## 2. Katman — Bağlamlandırma (Risk Puanlama)
 
-Bu sonuçlar yalnızca **1. Katman (Algılama)** için geçerlidir. Projenin
-geri kalan kısmı:
-- **2. Katman (Bağlamlandırma):** Birden fazla ham sinyali birleştirip
-  risk puanı çıkarma.
+1. Katman'daki 5 modül birbirinden bağımsız çalışıyor ve her biri kendi
+   "şüpheli" tespitini ayrı ayrı üretiyordu. `src/risk_engine.py`, bu
+   dağınık tespitleri **tek bir IP bazlı risk puanına** dönüştürür; amaç,
+   kullanıcıya "17 farklı uyarı" değil, "bu IP şu an ne kadar tehlikeli"
+   cevabını vermektir.
+
+### Yöntem: ciddiyet ağırlığı + çoklu sinyal bonusu + kritik tür kuralı
+
+- **Ciddiyet ağırlığı:** Her tespit türüne, ne kadar tehlikeli olduğuna
+  göre 0-100 arası sabit bir puan verilir:
+
+  | Tespit Türü | Ağırlık | Gerekçe |
+  |---|---|---|
+  | ARP sahteciliği / MITM (`ARP_MITM_SUPHESI` / `ARP_SPOOF_SUPHESI`) | 50 | Trafiği doğrudan ele geçirme riski |
+  | DNS sahteciliği (`DNS_SAHTECILIGI_SUPHESI`) | 50 | Kullanıcıyı sahte siteye yönlendirme riski |
+  | Brute-force (`BRUTEFORCE_SUPHESI`) | 40 | Aktif giriş ele geçirme girişimi |
+  | Hızlı port taraması (`HIZLI_PORT_TARAMASI_SUPHESI`) | 30 | Genelde saldırı öncesi keşif adımı |
+  | Yavaş/sinsi port taraması (`YAVAS_PORT_TARAMASI_SUPHESI`) | 25 | Keşif, ama daha belirsiz/sinsi |
+  | Trafik hacmi anomalisi (`TRAFIK_HACMI_ANOMALISI`) | 20 | Tek başına normal kullanım da olabilir, en düşük güven |
+
+- **Bir IP için temel puan**, o IP'de tetiklenen **farklı** türlerin
+  ağırlıklarının toplamıdır (aynı tür birden fazla kez tetiklenirse tekrar
+  sayılmaz — set kullanılır).
+
+- **Çoklu sinyal bonusu:** Bir IP, 2 veya daha fazla **farklı türde**
+  şüpheli davranış gösteriyorsa (örn. hem port taraması hem brute-force),
+  bunun tesadüf olma ihtimali düşüktür. Bu yüzden 2. ve sonraki her farklı
+  tür için ekstra **+15 puan** eklenir. Toplam puan 100'de sınırlandırılır
+  (cap).
+
+- **Kritik tür kuralı:** ARP sahteciliği ve DNS sahteciliği, puan eşiğinden
+  bağımsız olarak **her zaman YÜKSEK** seviyeye zorlanır. Gerekçe: bu iki
+  saldırı türü, diğerlerinden farklı olarak "keşif" değil, doğrudan
+  **trafiği ele geçirme veya yönlendirme** anlamına gelir — tek başına bile
+  son derece ciddidir, başka bir sinyal beklemeye gerek yoktur. Bu kural
+  olmasaydı, örneğin sadece ARP sahteciliği yapıp başka hiçbir şey
+  yapmayan bir saldırgan 50 puanla "ORTA" seviyede kalır ve gerçek
+  tehlikesi düşük gösterilmiş olurdu.
+
+- **Seviye eşiği:** `YUKSEK` (kritik tür VEYA puan ≥ 60), `ORTA`
+  (puan ≥ 30), `DUSUK` (puan < 30).
+
+### Uçtan uca entegrasyon testi (`src/pipeline.py`)
+
+`pipeline.py`, 1. Katman'ın tüm modüllerini aynı yapay veri seti üzerinde
+çalıştırıp çıkan tüm tespitleri `risk_engine.risk_hesapla()`'ya besler.
+Doğrulama adımı, testteki **her gerçek saldırganın** (port tarayıcılar,
+brute-force'çular, hacim saldırganları, ARP hedefi, DNS saldırganı) risk
+motorunun çıktısında göründüğünü ve beklenen seviyede olduğunu kontrol eder.
+
+Son çalıştırmanın özeti:
+
+| IP grubu | Puan | Seviye | Tetiklenen Tür(ler) |
+|---|---|---|---|
+| Hızlı tarama + brute-force yapan IP'ler | 85 | YÜKSEK | `BRUTEFORCE_SUPHESI`, `HIZLI_PORT_TARAMASI_SUPHESI` |
+| ARP hedefi (`192.168.1.1`) | 50 | YÜKSEK | `ARP_SPOOF_SUPHESI` (kritik kural ile) |
+| DNS saldırganı | 50 | YÜKSEK | `DNS_SAHTECILIGI_SUPHESI` (kritik kural ile) |
+| Sadece brute-force yapan IP'ler | 40 | ORTA | `BRUTEFORCE_SUPHESI` |
+| Yavaş tarama yapan IP'ler | 25 | DÜŞÜK | `YAVAS_PORT_TARAMASI_SUPHESI` |
+| Hacim anomalisi gösteren IP'ler (gerçek + birkaç yanlış alarm) | 20 | DÜŞÜK | `TRAFIK_HACMI_ANOMALISI` |
+
+**Sonuç:** Doğrulama adımında tüm gerçek saldırganlar "YAKALANDI" olarak
+işaretlendi ve beklenen seviyede çıktı. 1. Katman'dan miras kalan
+`volume_anomaly_watch` kaynaklı birkaç yanlış alarm risk motoruna da
+taşındı, ancak bunlar bilinçli olarak en düşük ağırlığa (20 puan, DÜŞÜK)
+sahip olduğu için **kritik hatalı kararlara yol açmıyor** — yani 2. Katman,
+1. Katman'ın bilinen zayıf noktasının etkisini otomatik olarak küçültüyor.
+Bu, ağırlıklandırma tasarımının kasıtlı bir faydası.
+
+### Bulunan ve düzeltilen hata: isim uyuşmazlığı ("sihirli string" hatası)
+
+İlk entegrasyon testinde, ARP tespiti beklenenden çok daha düşük puanla
+(10 puan, DÜŞÜK) çıktı — beklenen 50 puan/YÜKSEK değil. Kök neden:
+`arp_watch.py` dosyası tespitleri `"ARP_SPOOF_SUPHESI"` ismiyle
+etiketliyordu, ama `risk_engine.py`'deki ağırlık tablosu ve kritik tür
+listesi yalnızca `"ARP_MITM_SUPHESI"` ismini tanıyordu. İki modül,
+bağımsız yazıldığı için aynı kavrama farklı isim vermişti; puanlama
+kodundaki `.get(tur, 10)` çağrısı tanınmayan ismi sessizce varsayılan
+(10) ağırlığa düşürdü — hata fırlatmadı, sadece **yanlış ama makul
+görünen** bir sonuç üretti.
+
+Bu, gerçek yazılım projelerinde sık görülen bir hata sınıfıdır: modüller
+arasında paylaşılan bir sabitler dosyası/enum olmadığında, aynı anlama
+gelen iki farklı string ortaya çıkabilir ve derleyici/yorumlayıcı bunu
+yakalamaz. Düzeltme: her iki ismi de ağırlık tablosuna ve kritik tür
+kümesine ekleyip, ileride tüm modüllerin tek bir ortak isimlendirme
+kullanması gerektiği not edildi. Düzeltme sonrası `pipeline.py` yeniden
+çalıştırıldı ve `192.168.1.1` için beklenen `Puan: 50, Seviye: YUKSEK`
+sonucu doğrulandı.
+
+## Sonraki Adımlar (3. Katman)
+
+1. ve 2. Katman tamamlandı. Kalan kısım:
 - **3. Katman (Tepki):** Kullanıcıya bildirim, yüksek riskte otomatik
-  izolasyon, olay kaydı.
+  izolasyon, olay kaydı (loglama).
+- Gerçek sanal makine/izole test ağı üzerinde uçtan uca doğrulama.
+- Basit web arayüzü (HTML/CSS/JS).
 
-Bu katmanlar tamamlandığında, uçtan uca sistemin doğruluğu yeniden
+Bu adımlar tamamlandığında, uçtan uca sistemin doğruluğu yeniden
 test edilip bu belge güncellenecektir.
