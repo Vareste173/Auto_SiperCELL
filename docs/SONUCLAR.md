@@ -1,4 +1,4 @@
-# Doğruluk Sonuçları (1., 2. ve 3. Katman)
+# Doğruluk Sonuçları (1., 2., 3. Katman + Gerçek Ağ Testi)
 
 Bu belge, `src/evaluate.py` ve `src/coklu_test.py` ile elde edilen test
 sonuçlarını özetler. Testler, gerçek bir ağ yerine **etiketli yapay trafik**
@@ -234,14 +234,93 @@ Son çalıştırmada doğrulanan davranışlar:
   satırlar olarak eklendi (zaman damgalarıyla ayırt edilebilir iki ayrı
   test koşusu log dosyasında yan yana görüldü).
 
+## Gerçek Ağ Testi (VirtualBox, İzole VM Ortamı)
+
+Şimdiye kadarki tüm testler **yapay (sahte) veriyle** yapılmıştı. Bu bölüm,
+sistemin **gerçek ağ paketleriyle**, gerçek saldırı araçlarına karşı nasıl
+davrandığını belgeler.
+
+### Test ortamı
+
+- VirtualBox üzerinde, internete ve ev/okul ağına **tamamen kapalı** bir
+  "Host-Only" ağ kuruldu (`192.168.56.0/24`).
+- İki Ubuntu VM: **hedef** (`192.168.56.102`, Auto_SiperCELL'in çalıştığı
+  makine, SSH servisi açık) ve **saldırgan** (`192.168.56.101`, `nmap` ve
+  `hydra` kurulu).
+- Paket kurulumları (apt/pip/git) için VM'lere **ayrıca** geçici bir NAT
+  bağdaştırıcısı eklendi; test trafiğinin kendisi yine sadece izole
+  Host-Only arayüzünden (`enp0s3`) geçti.
+
+### Yöntem: `src/canli_akis.py`
+
+1-2-3. Katman'ı GERÇEK paketlerle beslemek için yeni bir dosya yazıldı:
+`canli_akis.py`. Bu dosya, `scapy` ile belirli bir süre (örn. 30-60 sn)
+boyunca ham TCP paketlerini dinler, her yeni bağlantı denemesini (SYN
+bayrağı) bizim "ağ olayı" formatımıza çevirir, süre bitince aynı
+`pipeline.py` mantığıyla (1→2→3 Katman) analiz eder.
+
+**Dokümante edilen bir tasarım sınırı:** Şifreli trafiğin (örn. SSH) içeriğini
+okuyamadığımız için, bir bağlantı denemesinin "başarılı mı değil mi"
+olduğunu paket seviyesinde bilemiyoruz. Bu yüzden her yeni bağlantı
+denemesi `basarili: False` kabul edildi. Bu, `bruteforce_watch`'ı aslında
+"bu IP kısa sürede çok fazla bağlantı denemesi yapıyor" diyen bir hız
+sınırlayıcıya (rate limiter) yaklaştırıyor; kimlik doğrulama sonucunu
+gerçekten denetleyen bir mekanizma değil. ARP ve DNS modüllerinin canlı
+testi bu turun kapsamı dışında bırakıldı (sahte DNS sunucusu gibi ek
+araçlar gerektiriyor) — sonraki adım olarak not edildi.
+
+### Sonuç 1: `nmap` port taraması
+
+Saldırgan VM'den: `sudo nmap -p 1-1000 -T4 192.168.56.102` (1000 porta,
+~1.6 saniyede istek). Sonuç:
+
+| IP | Puan | Seviye | Tetiklenen Türler |
+|---|---|---|---|
+| 192.168.56.101 | 100/100 | YUKSEK | BRUTEFORCE_SUPHESI, HIZLI_PORT_TARAMASI_SUPHESI, TRAFIK_HACMI_ANOMALISI |
+
+**Bulgu:** Üç modül de aynı anda tetiklendi. Sebebi: `basarili: False`
+yaklaşıklaması yüzünden, çok sayıda FARKLI porta giden paketler hem "tarama"
+hem "brute-force" tanımına birden uyuyor (ikisi de "kısa sürede çok fazla
+bağlantı denemesi" diyor, port çeşitliliğine bakmadan). Yanlış bir sonuç
+değil — sistem bu IP'yi doğru şekilde en yüksek risk seviyesinde
+işaretledi — ama "neden"in birden fazla modülden gelmesi, paket-seviyeli
+yaklaşıklamanın bir sınırı olarak not edilmelidir.
+
+### Sonuç 2: `hydra` ile SSH brute-force (karşılaştırma testi)
+
+Aynı anda, farklı bir koşuda, saldırgan VM'den SADECE tek bir porta (22)
+yönelik bir saldırı üretildi: `hydra -l hedef -P sifreler.txt
+ssh://192.168.56.102` (8 şifre denemesi). Sonuç:
+
+| IP | Puan | Seviye | Tetiklenen Türler |
+|---|---|---|---|
+| 192.168.56.101 | 40/100 | ORTA | BRUTEFORCE_SUPHESI |
+
+**Bulgu:** Bu sefer SADECE `BRUTEFORCE_SUPHESI` tetiklendi — port taraması
+ve hacim anomalisi hiç tetiklenmedi. Bu, Sonuç 1'deki bulguyu doğruluyor:
+sistem, saldırı TEK bir porta yoğunlaştığında temiz bir brute-force imzası
+üretebiliyor; saldırı ÇOK SAYIDA porta yayıldığında ise (port taraması),
+birden fazla modül aynı anda (doğru şekilde) tetikleniyor. İki sonuç
+birbirini tamamlıyor ve modüllerin gerçek trafikte de tutarlı çalıştığını
+gösteriyor.
+
+### Genel değerlendirme
+
+Gerçek ağ testleri, yapay veriyle elde edilen sonuçlarla **tutarlı**:
+sistem gerçek saldırı araçlarını (nmap, hydra) doğru şekilde yakalıyor,
+doğru risk seviyesine çıkarıyor ve doğru aksiyonu öneriyor. Paket-seviyeli
+yaklaşıklamanın getirdiği sınır (başarı/başarısızlık bilgisi eksikliği)
+açıkça belgelendi ve bir sonraki iyileştirme alanı olarak not edildi.
+
 ## Sonraki Adımlar
 
-1., 2. ve 3. Katman tamamlandı. Kalan kısım:
-- Gerçek sanal makine/izole test ağı üzerinde uçtan uca doğrulama.
+1., 2. ve 3. Katman tamamlandı, gerçek ağda doğrulandı. Kalan kısım:
+- ARP ve DNS modüllerinin gerçek ağda doğrulanması (ek araçlar gerektiriyor).
 - Basit web arayüzü (HTML/CSS/JS) — tepki_motoru.py'nin ürettiği bildirim
   metinleri ve risk tablosu, bu arayüzün veri kaynağı olacak.
 - Risk puanına zaman bazlı sönme (decay) eklenmesi, gerçek
-  engelleme/izolasyon mekanizması (modem/router entegrasyonu) gibi
+  engelleme/izolasyon mekanizması (modem/router entegrasyonu), port
+  çeşitliliğine bakarak tarama/brute-force ayrımının netleştirilmesi gibi
   bilinçli olarak MVP kapsamı dışında bırakılan konular.
 
 Bu adımlar tamamlandığında, uçtan uca sistemin doğruluğu yeniden
