@@ -304,18 +304,64 @@ birden fazla modül aynı anda (doğru şekilde) tetikleniyor. İki sonuç
 birbirini tamamlıyor ve modüllerin gerçek trafikte de tutarlı çalıştığını
 gösteriyor.
 
+### Sonuç 3: ARP sahteciliği (gerçek canlı test)
+
+Saldırgan VM'den, gerçekte var olmayan bir "ağ geçidi" IP'si (`192.168.56.50`)
+için `src/arp_saldiri_uret.py` ile art arda FARKLI MAC adresleri iddia eden
+sahte ARP cevapları gönderildi. Hedef VM'de aynı anda `arp_watch.py`
+(mevcut `canli_izle()` fonksiyonu, yeni kod yazmaya gerek kalmadı) bu
+trafiği pasif olarak dinledi.
+
+**Sonuç:** 3. MAC değişiminden itibaren (varsayılan `tekrar_esigi=3` ile
+birebir uyumlu), hedef VM'in ekranında gerçek zamanlı `[KRİTİK] ... olası
+ARP sahteciliği (MITM) saldırısı şüphesi!` uyarıları üretildi — yapay
+veriyle elde edilen sonuçla (Katman 1 testleri) tamamen tutarlı. Bu, ARP
+modülünün tek bir yeni satır kod yazılmadan, doğrudan gerçek ağda
+çalıştığını kanıtlıyor.
+
+### Sonuç 4: DNS sahteciliği (gerçek canlı test)
+
+Gerçek bir DNS sunucusu kurmaya gerek kalmadan, `src/dns_saldiri_uret.py`
+ile scapy kullanılarak doğrudan sahte bir DNS CEVAP paketi üretildi:
+`"test.local"` alan adı için gerçekte doğru olan `192.168.56.102` yerine
+YANLIŞ bir IP (`66.66.66.66`) döndürüldü. Hedef VM'de `dns_izle_test.py`
+(yeni yazılan, `dns_spoof_watch.tespit_et()`'i gerçek paketlere bağlayan
+küçük bir dinleme katmanı) bu trafiği pasif olarak dinledi.
+
+**Sonuç:** Paket ağa gönderildiği anda hedef VM'in ekranında gerçek
+zamanlı `[KRİTİK] DNS sahteciliği şüphesi: {..., 'domain': 'test.local',
+'beklenen_ip': '192.168.56.102', 'gelen_ip': '66.66.66.66', ...}` uyarısı
+üretildi — yapay veriyle elde edilen sonuçla tam tutarlı.
+
+**Bulunan ve düzeltilen hata (yine bir "sürüm uyumsuzluğu" hatası):**
+İlk denemede hiçbir uyarı üretilmedi, ancak `tcpdump` ile ham trafiğe
+bakıldığında paketin ağda doğru şekilde gittiği doğrulandı — yani sorun
+ağda değil, kodumuzdaydı. Kök neden: kurulan scapy sürümü (`2.8.0`),
+eski sürümlerden farklı olarak DNS cevap kaydını (`dns.an`) artık TEK bir
+obje değil, bir **liste** olarak döndürüyor. `dns_izle_test.py`, eski
+davranışı varsayıp `isinstance(dns.an, DNSRR)` kontrolü yapıyordu; bu
+kontrol yeni sürümde her zaman `False` dönüyor ve tespit sessizce
+atlanıyordu (hata fırlatmadan, yanlış ama "sorunsuz görünen" bir sonuç --
+tıpkı 2. Katman'da bulunan "sihirli string" hatası gibi). Düzeltme:
+`dns.an` hem liste hem tekil obje olabileceği için ikisini de destekleyen
+bir kontrol eklendi. Bu, kütüphane sürüm farklarının da sessiz hatalara
+yol açabileceğini gösteren, rapora eklenmeye değer bir başka bulgu.
+
 ### Genel değerlendirme
 
 Gerçek ağ testleri, yapay veriyle elde edilen sonuçlarla **tutarlı**:
-sistem gerçek saldırı araçlarını (nmap, hydra) doğru şekilde yakalıyor,
-doğru risk seviyesine çıkarıyor ve doğru aksiyonu öneriyor. Paket-seviyeli
-yaklaşıklamanın getirdiği sınır (başarı/başarısızlık bilgisi eksikliği)
-açıkça belgelendi ve bir sonraki iyileştirme alanı olarak not edildi.
+sistem gerçek saldırı araçlarını (nmap, hydra, elle hazırlanmış sahte ARP
+ve DNS trafiği) doğru şekilde yakalıyor, doğru risk seviyesine çıkarıyor
+ve doğru aksiyonu öneriyor. **Dört saldırı türünün tamamı** (port taraması,
+brute-force, ARP sahteciliği, DNS sahteciliği) artık hem yapay veri hem
+gerçek ağ trafiğiyle doğrulanmış durumda. Paket-seviyeli yaklaşıklamanın
+getirdiği sınır (başarı/başarısızlık bilgisi eksikliği) ve bu turda
+bulunan sürüm uyumsuzluğu hatası açıkça belgelendi.
 
 ## Sonraki Adımlar
 
-1., 2. ve 3. Katman tamamlandı, gerçek ağda doğrulandı. Kalan kısım:
-- ARP ve DNS modüllerinin gerçek ağda doğrulanması (ek araçlar gerektiriyor).
+1., 2. ve 3. Katman tamamlandı, gerçek ağda doğrulandı (ARP ve DNS dahil,
+5 modülün tamamı). Kalan kısım:
 - Basit web arayüzü (HTML/CSS/JS) — tepki_motoru.py'nin ürettiği bildirim
   metinleri ve risk tablosu, bu arayüzün veri kaynağı olacak.
 - Risk puanına zaman bazlı sönme (decay) eklenmesi, gerçek
