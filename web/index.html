@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Auto_SiperCELL — Risk Paneli</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <span class="shield">&#128737;</span>
+    <div>
+      <h1>Auto_SiperCELL</h1>
+      <p class="subtitle">Ağ Güvenliği Risk Paneli</p>
+    </div>
+  </div>
+  <div class="header-meta" id="header-meta">
+    <span id="olusturma-zamani">—</span>
+  </div>
+</header>
+
+<main>
+  <section class="summary-cards" id="summary-cards">
+    <div class="stat-card stat-yuksek">
+      <span class="stat-number" id="sayi-yuksek">0</span>
+      <span class="stat-label">Yüksek Risk</span>
+    </div>
+    <div class="stat-card stat-orta">
+      <span class="stat-number" id="sayi-orta">0</span>
+      <span class="stat-label">Orta Risk</span>
+    </div>
+    <div class="stat-card stat-dusuk">
+      <span class="stat-number" id="sayi-dusuk">0</span>
+      <span class="stat-label">Düşük Risk</span>
+    </div>
+    <div class="stat-card stat-toplam">
+      <span class="stat-number" id="sayi-tespit">0</span>
+      <span class="stat-label">Ham Tespit</span>
+    </div>
+  </section>
+
+  <section class="filter-bar">
+    <button class="filter-btn active" data-filter="HEPSI">Hepsi</button>
+    <button class="filter-btn" data-filter="YUKSEK">Yüksek</button>
+    <button class="filter-btn" data-filter="ORTA">Orta</button>
+    <button class="filter-btn" data-filter="DUSUK">Düşük</button>
+  </section>
+
+  <section id="ip-listesi" class="ip-listesi">
+    <!-- JS ile dolduruluyor -->
+  </section>
+
+  <p id="bos-mesaj" class="bos-mesaj" hidden>Şu an herhangi bir risk tespit edilmedi.</p>
+  <p id="hata-mesaj" class="hata-mesaj" hidden>
+    Veri yüklenemedi. <code>results.json</code> dosyasının bu klasörde olduğundan
+    ve sayfayı bir yerel sunucu üzerinden (dosya olarak çift tıklamak yerine)
+    açtığınızdan emin olun.
+  </p>
+</main>
+
+<footer class="site-footer">
+  <p>Auto_SiperCELL — 1. Algılama · 2. Bağlamlandırma · 3. Tepki</p>
+</footer>
+
+<script src="script.js"></script>
+</body>
+</html>
