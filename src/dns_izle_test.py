@@ -38,8 +38,20 @@ def canli_izle(arayuz: str, guvenilir_kayitlar: dict[str, str]) -> None:
         if dns.qr != 1 or dns.ancount == 0:  # qr=1 -> bu bir CEVAP, soru değil
             return
 
-        ilk_cevap = dns.an
-        if ilk_cevap is None or not isinstance(ilk_cevap, DNSRR):
+        # ÖĞRENME NOTU (bulunan hata): scapy'nin yeni sürümlerinde (2.5+)
+        # dns.an artık TEK bir obje değil, bir LİSTE olarak geliyor (eski
+        # sürümlerde zincirleme tek obje şeklindeydi). İkisini de destekleyelim.
+        an = dns.an
+        if an is None:
+            return
+        if isinstance(an, list):
+            if not an:
+                return
+            ilk_cevap = an[0]
+        else:
+            ilk_cevap = an
+
+        if not isinstance(ilk_cevap, DNSRR):
             return
 
         try:
