@@ -1,0 +1,305 @@
+:root {
+  --bg: #0b0f14;
+  --bg-panel: #121821;
+  --bg-card: #171f2a;
+  --border: #253140;
+  --text: #e6edf3;
+  --text-dim: #8b98a5;
+  --accent: #3fa9f5;
+
+  --yuksek: #ff4d4f;
+  --yuksek-bg: rgba(255, 77, 79, 0.12);
+  --orta: #f0a020;
+  --orta-bg: rgba(240, 160, 32, 0.12);
+  --dusuk: #2ecc71;
+  --dusuk-bg: rgba(46, 204, 113, 0.12);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.5;
+}
+
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 32px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.shield {
+  font-size: 2rem;
+}
+
+.brand h1 {
+  margin: 0;
+  font-size: 1.4rem;
+  letter-spacing: 0.3px;
+}
+
+.subtitle {
+  margin: 2px 0 0;
+  color: var(--text-dim);
+  font-size: 0.85rem;
+}
+
+.header-meta {
+  color: var(--text-dim);
+  font-size: 0.85rem;
+}
+
+main {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 28px 20px 60px;
+}
+
+.summary-cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.stat-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  text-align: center;
+}
+
+.stat-number {
+  display: block;
+  font-size: 1.8rem;
+  font-weight: 700;
+}
+
+.stat-label {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.stat-yuksek .stat-number { color: var(--yuksek); }
+.stat-orta .stat-number { color: var(--orta); }
+.stat-dusuk .stat-number { color: var(--dusuk); }
+.stat-toplam .stat-number { color: var(--accent); }
+
+.filter-bar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.filter-btn {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  padding: 7px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  transition: all 0.15s ease;
+}
+
+.filter-btn:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.filter-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #06121c;
+  font-weight: 600;
+}
+
+.ip-listesi {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ip-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--border);
+  border-radius: 10px;
+  padding: 16px 18px;
+}
+
+.ip-card.seviye-YUKSEK { border-left-color: var(--yuksek); }
+.ip-card.seviye-ORTA { border-left-color: var(--orta); }
+.ip-card.seviye-DUSUK { border-left-color: var(--dusuk); }
+
+.ip-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.ip-adres {
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.badge-grubu {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.badge {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+
+.badge-YUKSEK { background: var(--yuksek-bg); color: var(--yuksek); }
+.badge-ORTA { background: var(--orta-bg); color: var(--orta); }
+.badge-DUSUK { background: var(--dusuk-bg); color: var(--dusuk); }
+
+.puan {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+.puan strong {
+  color: var(--text);
+}
+
+.aksiyon {
+  font-size: 0.78rem;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+}
+
+.score-bar-track {
+  width: 100%;
+  height: 6px;
+  background: var(--bg-panel);
+  border-radius: 999px;
+  overflow: hidden;
+  margin: 10px 0 12px;
+}
+
+.score-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.score-bar-fill.seviye-YUKSEK { background: var(--yuksek); }
+.score-bar-fill.seviye-ORTA { background: var(--orta); }
+.score-bar-fill.seviye-DUSUK { background: var(--dusuk); }
+
+.turler-listesi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.tur-etiket {
+  font-size: 0.72rem;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  padding: 3px 9px;
+  border-radius: 6px;
+}
+
+.kanitlar {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text-dim);
+  font-size: 0.85rem;
+}
+
+.kanitlar li { margin-bottom: 2px; }
+
+/* 4. Katman (Yenilik): Agent (Gemini) analiz bölümü */
+.agent-analiz {
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+}
+
+.agent-baslik {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin-bottom: 6px;
+}
+
+.agent-aciklama {
+  margin: 0 0 8px;
+  font-size: 0.88rem;
+  color: var(--text);
+}
+
+.agent-tavsiye {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+.agent-tavsiye li { margin-bottom: 3px; }
+
+.bos-mesaj, .hata-mesaj {
+  text-align: center;
+  color: var(--text-dim);
+  padding: 40px 0;
+}
+
+.hata-mesaj code {
+  background: var(--bg-card);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.site-footer {
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  padding: 18px;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 640px) {
+  .summary-cards { grid-template-columns: repeat(2, 1fr); }
+}

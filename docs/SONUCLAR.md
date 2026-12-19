@@ -1,4 +1,4 @@
-# Doğruluk Sonuçları (1., 2. ve 3. Katman)
+# Doğruluk Sonuçları (1., 2., 3. Katman + Gerçek Ağ Testi)
 
 Bu belge, `src/evaluate.py` ve `src/coklu_test.py` ile elde edilen test
 sonuçlarını özetler. Testler, gerçek bir ağ yerine **etiketli yapay trafik**
@@ -234,15 +234,189 @@ Son çalıştırmada doğrulanan davranışlar:
   satırlar olarak eklendi (zaman damgalarıyla ayırt edilebilir iki ayrı
   test koşusu log dosyasında yan yana görüldü).
 
+## Gerçek Ağ Testi (VirtualBox, İzole VM Ortamı)
+
+Şimdiye kadarki tüm testler **yapay (sahte) veriyle** yapılmıştı. Bu bölüm,
+sistemin **gerçek ağ paketleriyle**, gerçek saldırı araçlarına karşı nasıl
+davrandığını belgeler.
+
+### Test ortamı
+
+- VirtualBox üzerinde, internete ve ev/okul ağına **tamamen kapalı** bir
+  "Host-Only" ağ kuruldu (`192.168.56.0/24`).
+- İki Ubuntu VM: **hedef** (`192.168.56.102`, Auto_SiperCELL'in çalıştığı
+  makine, SSH servisi açık) ve **saldırgan** (`192.168.56.101`, `nmap` ve
+  `hydra` kurulu).
+- Paket kurulumları (apt/pip/git) için VM'lere **ayrıca** geçici bir NAT
+  bağdaştırıcısı eklendi; test trafiğinin kendisi yine sadece izole
+  Host-Only arayüzünden (`enp0s3`) geçti.
+
+### Yöntem: `src/canli_akis.py`
+
+1-2-3. Katman'ı GERÇEK paketlerle beslemek için yeni bir dosya yazıldı:
+`canli_akis.py`. Bu dosya, `scapy` ile belirli bir süre (örn. 30-60 sn)
+boyunca ham TCP paketlerini dinler, her yeni bağlantı denemesini (SYN
+bayrağı) bizim "ağ olayı" formatımıza çevirir, süre bitince aynı
+`pipeline.py` mantığıyla (1→2→3 Katman) analiz eder.
+
+**Dokümante edilen bir tasarım sınırı:** Şifreli trafiğin (örn. SSH) içeriğini
+okuyamadığımız için, bir bağlantı denemesinin "başarılı mı değil mi"
+olduğunu paket seviyesinde bilemiyoruz. Bu yüzden her yeni bağlantı
+denemesi `basarili: False` kabul edildi. Bu, `bruteforce_watch`'ı aslında
+"bu IP kısa sürede çok fazla bağlantı denemesi yapıyor" diyen bir hız
+sınırlayıcıya (rate limiter) yaklaştırıyor; kimlik doğrulama sonucunu
+gerçekten denetleyen bir mekanizma değil. ARP ve DNS modüllerinin canlı
+testi bu turun kapsamı dışında bırakıldı (sahte DNS sunucusu gibi ek
+araçlar gerektiriyor) — sonraki adım olarak not edildi.
+
+### Sonuç 1: `nmap` port taraması
+
+Saldırgan VM'den: `sudo nmap -p 1-1000 -T4 192.168.56.102` (1000 porta,
+~1.6 saniyede istek). Sonuç:
+
+| IP | Puan | Seviye | Tetiklenen Türler |
+|---|---|---|---|
+| 192.168.56.101 | 100/100 | YUKSEK | BRUTEFORCE_SUPHESI, HIZLI_PORT_TARAMASI_SUPHESI, TRAFIK_HACMI_ANOMALISI |
+
+**Bulgu:** Üç modül de aynı anda tetiklendi. Sebebi: `basarili: False`
+yaklaşıklaması yüzünden, çok sayıda FARKLI porta giden paketler hem "tarama"
+hem "brute-force" tanımına birden uyuyor (ikisi de "kısa sürede çok fazla
+bağlantı denemesi" diyor, port çeşitliliğine bakmadan). Yanlış bir sonuç
+değil — sistem bu IP'yi doğru şekilde en yüksek risk seviyesinde
+işaretledi — ama "neden"in birden fazla modülden gelmesi, paket-seviyeli
+yaklaşıklamanın bir sınırı olarak not edilmelidir.
+
+### Sonuç 2: `hydra` ile SSH brute-force (karşılaştırma testi)
+
+Aynı anda, farklı bir koşuda, saldırgan VM'den SADECE tek bir porta (22)
+yönelik bir saldırı üretildi: `hydra -l hedef -P sifreler.txt
+ssh://192.168.56.102` (8 şifre denemesi). Sonuç:
+
+| IP | Puan | Seviye | Tetiklenen Türler |
+|---|---|---|---|
+| 192.168.56.101 | 40/100 | ORTA | BRUTEFORCE_SUPHESI |
+
+**Bulgu:** Bu sefer SADECE `BRUTEFORCE_SUPHESI` tetiklendi — port taraması
+ve hacim anomalisi hiç tetiklenmedi. Bu, Sonuç 1'deki bulguyu doğruluyor:
+sistem, saldırı TEK bir porta yoğunlaştığında temiz bir brute-force imzası
+üretebiliyor; saldırı ÇOK SAYIDA porta yayıldığında ise (port taraması),
+birden fazla modül aynı anda (doğru şekilde) tetikleniyor. İki sonuç
+birbirini tamamlıyor ve modüllerin gerçek trafikte de tutarlı çalıştığını
+gösteriyor.
+
+### Sonuç 3: ARP sahteciliği (gerçek canlı test)
+
+Saldırgan VM'den, gerçekte var olmayan bir "ağ geçidi" IP'si (`192.168.56.50`)
+için `src/arp_saldiri_uret.py` ile art arda FARKLI MAC adresleri iddia eden
+sahte ARP cevapları gönderildi. Hedef VM'de aynı anda `arp_watch.py`
+(mevcut `canli_izle()` fonksiyonu, yeni kod yazmaya gerek kalmadı) bu
+trafiği pasif olarak dinledi.
+
+**Sonuç:** 3. MAC değişiminden itibaren (varsayılan `tekrar_esigi=3` ile
+birebir uyumlu), hedef VM'in ekranında gerçek zamanlı `[KRİTİK] ... olası
+ARP sahteciliği (MITM) saldırısı şüphesi!` uyarıları üretildi — yapay
+veriyle elde edilen sonuçla (Katman 1 testleri) tamamen tutarlı. Bu, ARP
+modülünün tek bir yeni satır kod yazılmadan, doğrudan gerçek ağda
+çalıştığını kanıtlıyor.
+
+### Sonuç 4: DNS sahteciliği (gerçek canlı test)
+
+Gerçek bir DNS sunucusu kurmaya gerek kalmadan, `src/dns_saldiri_uret.py`
+ile scapy kullanılarak doğrudan sahte bir DNS CEVAP paketi üretildi:
+`"test.local"` alan adı için gerçekte doğru olan `192.168.56.102` yerine
+YANLIŞ bir IP (`66.66.66.66`) döndürüldü. Hedef VM'de `dns_izle_test.py`
+(yeni yazılan, `dns_spoof_watch.tespit_et()`'i gerçek paketlere bağlayan
+küçük bir dinleme katmanı) bu trafiği pasif olarak dinledi.
+
+**Sonuç:** Paket ağa gönderildiği anda hedef VM'in ekranında gerçek
+zamanlı `[KRİTİK] DNS sahteciliği şüphesi: {..., 'domain': 'test.local',
+'beklenen_ip': '192.168.56.102', 'gelen_ip': '66.66.66.66', ...}` uyarısı
+üretildi — yapay veriyle elde edilen sonuçla tam tutarlı.
+
+**Bulunan ve düzeltilen hata (yine bir "sürüm uyumsuzluğu" hatası):**
+İlk denemede hiçbir uyarı üretilmedi, ancak `tcpdump` ile ham trafiğe
+bakıldığında paketin ağda doğru şekilde gittiği doğrulandı — yani sorun
+ağda değil, kodumuzdaydı. Kök neden: kurulan scapy sürümü (`2.8.0`),
+eski sürümlerden farklı olarak DNS cevap kaydını (`dns.an`) artık TEK bir
+obje değil, bir **liste** olarak döndürüyor. `dns_izle_test.py`, eski
+davranışı varsayıp `isinstance(dns.an, DNSRR)` kontrolü yapıyordu; bu
+kontrol yeni sürümde her zaman `False` dönüyor ve tespit sessizce
+atlanıyordu (hata fırlatmadan, yanlış ama "sorunsuz görünen" bir sonuç --
+tıpkı 2. Katman'da bulunan "sihirli string" hatası gibi). Düzeltme:
+`dns.an` hem liste hem tekil obje olabileceği için ikisini de destekleyen
+bir kontrol eklendi. Bu, kütüphane sürüm farklarının da sessiz hatalara
+yol açabileceğini gösteren, rapora eklenmeye değer bir başka bulgu.
+
+### Genel değerlendirme
+
+Gerçek ağ testleri, yapay veriyle elde edilen sonuçlarla **tutarlı**:
+sistem gerçek saldırı araçlarını (nmap, hydra, elle hazırlanmış sahte ARP
+ve DNS trafiği) doğru şekilde yakalıyor, doğru risk seviyesine çıkarıyor
+ve doğru aksiyonu öneriyor. **Dört saldırı türünün tamamı** (port taraması,
+brute-force, ARP sahteciliği, DNS sahteciliği) artık hem yapay veri hem
+gerçek ağ trafiğiyle doğrulanmış durumda. Paket-seviyeli yaklaşıklamanın
+getirdiği sınır (başarı/başarısızlık bilgisi eksikliği) ve bu turda
+bulunan sürüm uyumsuzluğu hatası açıkça belgelendi.
+
+## Web Arayüzü
+
+`src/disa_aktar.py`, `pipeline.py` ile aynı 1-2-3. Katman akışını çalıştırıp
+sonucu `web/results.json` dosyasına yazar. `web/index.html` + `style.css`
++ `script.js`, bu JSON'u okuyup koyu temalı bir risk panelinde gösterir:
+özet sayı kartları (Yüksek/Orta/Düşük/Ham Tespit), seviye bazlı filtreleme,
+renkli risk kartları (puan çubuğu, tespit türü etiketleri, kanıt listesi).
+Hem geliştirici ortamında hem kullanıcının kendi Windows makinesinde
+(`py -m http.server` ile `web/` klasöründen sunularak) test edilip görsel
+olarak doğrulandı.
+
+## 4. Katman (Yenilik): Agent Tabanlı Akıllı Analiz
+
+Projeye, temel 3 katmanın üzerine **isteğe bağlı bir 4. katman** eklendi:
+`src/agent_analiz.py`, Google Gemini API'sini kullanarak iki ayrı LLM
+çağrısından oluşan gerçek bir **agent zinciri (pipeline)** çalıştırır:
+
+1. **Triyaj Agent** — risk motorunun ham verisini (puan, tespit türleri,
+   kanıtlar) alır, olayı teknik bilgisi olmayan bir kullanıcıya 2-3
+   cümleyle, sade Türkçe ile açıklar.
+2. **Tavsiye Agent** — Triyaj Agent'ın ÇIKTISINI (kendi ham veriyi değil)
+   girdi olarak alır, sistemin önerdiği aksiyonla (İZLE/UYAR/ENGELLE)
+   birlikte, sıradan bir ev kullanıcısına yönelik somut ve uygulanabilir
+   bir tavsiye listesi üretir.
+
+İkinci agent birincinin yorumuna dayandığı için bu gerçek bir zincir,
+tek bir büyük prompt değil — her agent'ın ayrı bir rolü ve ayrı bir LLM
+çağrısı var.
+
+**Tasarım kararları:**
+- Maliyet/süre nedeniyle bu zincir **sadece ORTA ve YUKSEK** riskli
+  IP'ler için çalıştırılır (`disa_aktar.py` içinde filtrelenir); DUSUK
+  riskli onlarca IP için LLM çağırmak gereksiz olurdu.
+- **Opsiyonel katman**: `GEMINI_API_KEY` ortam değişkeni tanımlı değilse,
+  bu katman sessizce atlanır ve temel sistem (1-3. Katman) hiçbir
+  kesintiye uğramadan çalışmaya devam eder — agent katmanı sistemin
+  çalışması için bir ön koşul değil, bir zenginleştirme.
+- API anahtarı koda yazılmaz / repoya commitlenmez; ortam
+  değişkeninden okunur.
+
+**Karşılaşılan ve çözülen sorun:** İlk denenen model (`gemini-3.8-flash`)
+geçici sunucu yoğunluğu (`503 UNAVAILABLE`) hatası verdi; bir sonraki
+denenen model (`gemini-2.5-flash`) API tarafından "yeni kullanıcılara
+kapatıldı" (`404`) hatasıyla reddedildi ve hata mesajının kendisi
+güncel alternatifi (`gemini-3.5-flash-lite`) önerdi. Bu modelle zincir
+başarıyla çalıştı ve iki agent'ın çıktısı da web arayüzündeki ilgili
+risk kartına ("🤖 Yapay Zeka Analizi") eklendi.
+
 ## Sonraki Adımlar
 
-1., 2. ve 3. Katman tamamlandı. Kalan kısım:
-- Gerçek sanal makine/izole test ağı üzerinde uçtan uca doğrulama.
-- Basit web arayüzü (HTML/CSS/JS) — tepki_motoru.py'nin ürettiği bildirim
-  metinleri ve risk tablosu, bu arayüzün veri kaynağı olacak.
-- Risk puanına zaman bazlı sönme (decay) eklenmesi, gerçek
-  engelleme/izolasyon mekanizması (modem/router entegrasyonu) gibi
-  bilinçli olarak MVP kapsamı dışında bırakılan konular.
+1., 2., 3. ve 4. Katman (agent) tamamlandı; web arayüzü tamamlandı;
+5 tespit modülünün tamamı hem yapay veri hem gerçek ağda doğrulandı.
+Bilinçli olarak MVP kapsamı dışında bırakılan konular:
+- Risk puanına zaman bazlı sönme (decay) eklenmesi.
+- Gerçek engelleme/izolasyon mekanizması (modem/router entegrasyonu) —
+  şu an simüle ediliyor.
+- Port çeşitliliğine bakarak tarama/brute-force ayrımının netleştirilmesi.
+- Üçüncü bir agent (Denetim/Güvenlik Agent) ile Tavsiye Agent'ın
+  önerilerinin bir politika kuralına göre denetlenmesi — zaman
+  kısıtı nedeniyle bu sürüme dahil edilmedi.
 
-Bu adımlar tamamlandığında, uçtan uca sistemin doğruluğu yeniden
-test edilip bu belge güncellenecektir.
+Bu belge, yarışma başvurusu öncesindeki son teknik durumu yansıtmaktadır.

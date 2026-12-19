@@ -1,0 +1,195 @@
+{
+  "olusturma_zamani": "2026-12-19 10:22:46",
+  "toplam_ham_tespit": 18,
+  "ip_sonuclari": [
+    {
+      "ip": "10.0.0.50",
+      "puan": 85,
+      "seviye": "YUKSEK",
+      "aksiyon": "ENGELLE",
+      "turler": [
+        "BRUTEFORCE_SUPHESI",
+        "HIZLI_PORT_TARAMASI_SUPHESI"
+      ],
+      "kanitlar": [
+        "30 farklı porta 5.0 sn içinde istek",
+        "port 1000 üzerinde 30 başarısız giriş denemesi"
+      ],
+      "agent_aciklama": "Evdeki internetine bağlı cihazlarından biri (bilgisayar veya telefon olabilir), sanki bir yabancı şifreni ele geçirmeye çalışıyormuş gibi şüpheli ve tehlikeli işlemler yapıyor. Bu durum cihazının hacklenmiş olabileceğini veya kötü amaçlı bir yazılım bulaştığını gösterdiği için oldukça ciddi bir durumdur. Güvenliğin için internet bağlantısını hemen kesmen ve bir uzmandan yardım alarak cihazı taratman gerekir.",
+      "agent_tavsiye": "- Hemen ev internetinin fişini çek veya Wi-Fi bağlantısını kapatarak tüm cihazların internetle olan bağını kes.\n- Şüpheli olan bilgisayar veya telefonu kapalı tut ve kesinlikle bankacılık, e-posta gibi önemli hesaplarına bu cihazlardan girme.\n- Cihazını güvenli bir şekilde kontrol ettirmek için en kısa sürede bir bilgisayar tamircisinden veya teknik uzmandan destek al."
+    },
+    {
+      "ip": "10.0.0.51",
+      "puan": 85,
+      "seviye": "YUKSEK",
+      "aksiyon": "ENGELLE",
+      "turler": [
+        "BRUTEFORCE_SUPHESI",
+        "HIZLI_PORT_TARAMASI_SUPHESI"
+      ],
+      "kanitlar": [
+        "30 farklı porta 5.0 sn içinde istek",
+        "port 1000 üzerinde 30 başarısız giriş denemesi"
+      ],
+      "agent_aciklama": "Evdeki internet ağınıza bağlı olan bilgisayarınız veya telefonunuz (10.0.0.51 IP adresli cihaz), dış dünyadan veya ev içindeki başka bir cihazdan siber saldırganların kullandığına benzer şüpheli ve tehlikeli hareketler yaparken tespit edildi. Bu durum cihazınızın bir saldırıya uğramış olabileceğini gösterdiği için, güvenlik açısından ev ağınızı korumak adına bu cihazın internet bağlantısını acilen kesmeniz ve bir uzmana inceletmeniz gerekir.",
+      "agent_tavsiye": "- Bilgisayarınızın veya telefonunuzun Wi-Fi bağlantısını hemen kapatın veya internet kablosunu çekin.\n- Cihazınız internete kapalıyken kişisel hesap şifrelerinizi değiştirmeyin, aksi takdirde cihazı güvenli bir uzmana inceletin.\n- Evdeki diğer cihazların güvenliğinden emin olmak için onları da bir süre internetten uzak tutun."
+    },
+    {
+      "ip": "10.0.0.52",
+      "puan": 85,
+      "seviye": "YUKSEK",
+      "aksiyon": "ENGELLE",
+      "turler": [
+        "BRUTEFORCE_SUPHESI",
+        "HIZLI_PORT_TARAMASI_SUPHESI"
+      ],
+      "kanitlar": [
+        "30 farklı porta 5.0 sn içinde istek",
+        "port 1000 üzerinde 30 başarısız giriş denemesi"
+      ],
+      "agent_aciklama": "Evimizdeki internet ağına bağlı olan ve büyük ihtimalle bilgisayarınız veya akıllı cihazınız olan bir cihazda şüpheli hareketler tespit ettik; bu cihaz sanki internetteki diğer sistemlerin şifrelerini kırmaya çalışıyormuş gibi görünüyor. Bu durum cihazınıza virüs bulaşmış olabileceğini gösterdiği için oldukça önemlidir. Güvenliğiniz için lütfen o cihazın internet bağlantısını hemen kesin ve bir uzmandan destek alarak virüs taraması yaptırın.",
+      "agent_tavsiye": "- Şüpheli davranan cihazın Wi-Fi bağlantısını kapatın veya internet kablosunu hemen çekin.\n- Cihazınızın interneti kesik durumdayken güvenilir bir virüs temizleme programıyla tam tarama yapın.\n- Sorunu kendi başınıza çözemezseniz, cihazı bir bilgisayar tamircisine veya teknik servise götürün."
+    },
+    {
+      "ip": "192.168.1.1",
+      "puan": 50,
+      "seviye": "YUKSEK",
+      "aksiyon": "ENGELLE",
+      "turler": [
+        "ARP_SPOOF_SUPHESI"
+      ],
+      "kanitlar": [
+        "2 kez ani MAC adresi değişimi"
+      ],
+      "agent_aciklama": "Evindeki internet ağında, sanki birisi kimliğini gizleyerek diğer cihazlarınla arandaki iletişimi dinlemeye çalışıyormuş gibi şüpheli bir hareketlilik fark ettik. Bu durum hemen banka bilgilerinin çalınacağı anlamına gelmez ancak saldırganların trafiğini izleyebilmesi açısından risklidir. Güvenliğin için modemini yeniden başlatman ve gerekirse bir uzmandan yardım alarak ev ağını gözden geçirmen iyi olacaktır.",
+      "agent_tavsiye": "- Evdeki internet kutusunu (modemi) fişten çekip 10 saniye bekledikten sonra tekrar tak ve internete bağlan.\n- Şüpheli durumun tekrarlanmaması için modeminin ve kablosuz ağının şifrelerini hemen değiştir.\n- Akıllı telefon, bilgisayar ve televizyon gibi ağa bağlı tüm cihazlarında güncellemeleri kontrol edip eksikleri tamamla."
+    },
+    {
+      "ip": "10.0.4.130",
+      "puan": 50,
+      "seviye": "YUKSEK",
+      "aksiyon": "ENGELLE",
+      "turler": [
+        "DNS_SAHTECILIGI_SUPHESI"
+      ],
+      "kanitlar": [
+        "'bankam.com.tr' için beklenen 10.10.10.10 yerine 66.66.66.66 döndü"
+      ],
+      "agent_aciklama": "Evdeki internet trafiğinizde, bankanızın resmi adresine girmek istediğinizde sizi sahte bir internet sitesine yönlendirmeye çalışan şüpheli bir dijital müdahale tespit ettik. Bu durum kişisel bilgilerinizin çalınma riskini artırdığı için oldukça ciddidir; bu yüzden lütfen hemen internet bağlantınızı kesin ve bankacılık işlemlerinizi bu cihaz üzerinden yapmayın. Güvenliğinizi sağlamak için modeminizin fişini çekip yeniden takın ve cihazınızı güncel bir antivirüs programıyla taratın.",
+      "agent_tavsiye": "- Hemen internet bağlantınızı kesmek için modeminizin fişini çekin ve birkaç dakika bekleyip tekrar takın.\n- Bu cihaz üzerinden kesinlikle internet bankacılığınıza girmeyin ve kişisel bilgilerinizi paylaşmayın.\n- Cihazınızı güvenilir güncel bir antivirüs programıyla baştan aşağı taratın."
+    },
+    {
+      "ip": "10.0.2.90",
+      "puan": 40,
+      "seviye": "ORTA",
+      "aksiyon": "UYAR",
+      "turler": [
+        "BRUTEFORCE_SUPHESI"
+      ],
+      "kanitlar": [
+        "port 22 üzerinde 11 başarısız giriş denemesi"
+      ],
+      "agent_aciklama": "Evdeki internetine bağlı cihazlarından biri, bir yabancının şifreni ard arda yanlış girerek tahmin etmeye çalıştığı şüpheli bir hareket sergiledi. Bu durum henüz başarılı olamadıkları için acil bir tehlike yaratmıyor ancak güvenlik duvarımızı aşmaya çalışabilecekleri anlamına geliyor. İçini rahat tutmak için modemini bir kez kapatıp açman ve tüm akıllı cihazlarının şifrelerini güçlü yenileriyle değiştirmen bu tehdidi ortadan kaldıracaktır.",
+      "agent_tavsiye": "- Evdeki internet kutunu (modemini) fişten çekip 10 saniye bekledikten sonra tekrar tak ve internete yeniden bağlan.\n- Akıllı telefon, televizyon veya kamera gibi internete bağlanan tüm cihazlarının şifrelerini daha güçlü ve tahmin edilemez yeni şifrelerle değiştir."
+    },
+    {
+      "ip": "10.0.2.91",
+      "puan": 40,
+      "seviye": "ORTA",
+      "aksiyon": "UYAR",
+      "turler": [
+        "BRUTEFORCE_SUPHESI"
+      ],
+      "kanitlar": [
+        "port 22 üzerinde 11 başarısız giriş denemesi"
+      ],
+      "agent_aciklama": "Ev ağınızdaki bir cihaz, internetteki kötü niyetli kişilerin şifrenizi tahmin etmeye çalışması gibi arka arkaya 11 kez hatalı giriş denemesiyle karşılaştı. Şimdilik tehlike orta seviyede ve sistemimiz durumu kontrol altında tutuyor, ancak wi-fi şifrenizi ve akıllı cihazlarınızın parolalarını daha güçlü hale getirmenizde fayda var.",
+      "agent_tavsiye": "- Wi-Fi şifrenizi daha uzun ve tahmin edilmesi zor harf, rakam ve sembollerden oluşan bir kombinasyonla değiştirin.\n- Evinizdeki akıllı priz, kamera veya ampul gibi akıllı cihazların mobil uygulamalarındaki şifrelerini de güncelleyin.\n- Tanımadığınız veya artık kullanmadığınız cihazların ev internetinize bağlanmadığından emin olmak için modem arayüzünden bağlı cihazları kontrol edin."
+    },
+    {
+      "ip": "10.0.1.70",
+      "puan": 25,
+      "seviye": "DUSUK",
+      "aksiyon": "IZLE",
+      "turler": [
+        "YAVAS_PORT_TARAMASI_SUPHESI"
+      ],
+      "kanitlar": [
+        "15 farklı porta 180.0 sn içinde istek"
+      ]
+    },
+    {
+      "ip": "10.0.1.71",
+      "puan": 25,
+      "seviye": "DUSUK",
+      "aksiyon": "IZLE",
+      "turler": [
+        "YAVAS_PORT_TARAMASI_SUPHESI"
+      ],
+      "kanitlar": [
+        "16 farklı porta 180.0 sn içinde istek"
+      ]
+    },
+    {
+      "ip": "10.0.3.110",
+      "puan": 20,
+      "seviye": "DUSUK",
+      "aksiyon": "IZLE",
+      "turler": [
+        "TRAFIK_HACMI_ANOMALISI"
+      ],
+      "kanitlar": [
+        "80 paket (çıkış yönünde anormal hacim)",
+        "81 paket (giriş yönünde anormal hacim)"
+      ]
+    },
+    {
+      "ip": "10.0.3.111",
+      "puan": 20,
+      "seviye": "DUSUK",
+      "aksiyon": "IZLE",
+      "turler": [
+        "TRAFIK_HACMI_ANOMALISI"
+      ],
+      "kanitlar": [
+        "80 paket (çıkış yönünde anormal hacim)"
+      ]
+    },
+    {
+      "ip": "192.168.1.18",
+      "puan": 20,
+      "seviye": "DUSUK",
+      "aksiyon": "IZLE",
+      "turler": [
+        "TRAFIK_HACMI_ANOMALISI"
+      ],
+      "kanitlar": [
+        "81 paket (giriş yönünde anormal hacim)"
+      ]
+    },
+    {
+      "ip": "192.168.1.17",
+      "puan": 20,
+      "seviye": "DUSUK",
+      "aksiyon": "IZLE",
+      "turler": [
+        "TRAFIK_HACMI_ANOMALISI"
+      ],
+      "kanitlar": [
+        "81 paket (giriş yönünde anormal hacim)"
+      ]
+    },
+    {
+      "ip": "192.168.1.15",
+      "puan": 20,
+      "seviye": "DUSUK",
+      "aksiyon": "IZLE",
+      "turler": [
+        "TRAFIK_HACMI_ANOMALISI"
+      ],
+      "kanitlar": [
+        "81 paket (giriş yönünde anormal hacim)"
+      ]
+    }
+  ]
+}
