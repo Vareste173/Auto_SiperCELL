@@ -47,16 +47,16 @@ bir hizmet olarak sunulabilmesi — kullanıcının ek bir cihaz almasına gerek
 `src/disa_aktar.py`, 4 katmanı çalıştırıp sonucu `web/results.json` dosyasına yazar;
 `web/` klasöründeki sayfa bunu koyu temalı bir risk panelinde gösterir.
 
-![Yüksek risk kartı ve Gemini agent analizi](docs/ekran_goruntuleri/panel-1-yuksek-risk.png)
+<img width="1873" height="941" alt="image" src="https://github.com/user-attachments/assets/22b05cad-b083-4c4c-b1c2-5e4404d2c227" />
 
 DNS sahteciliği tespiti ve orta risk kartı, agent'ın ürettiği somut tavsiyelerle:
 
-![DNS sahteciliği ve orta risk kartları](docs/ekran_goruntuleri/panel-2-dns-ve-orta-risk.png)
+<img width="1492" height="892" alt="image" src="https://github.com/user-attachments/assets/2e7fc5b8-43fb-454f-9b1c-88cc83b09153" />
 
 Düşük riskli (sadece logla) kartlar, agent katmanı maliyet/süre nedeniyle burada
 devreye girmez:
 
-![Düşük risk kartları](docs/ekran_goruntuleri/panel-3-dusuk-risk.png)
+<img width="1395" height="850" alt="image" src="https://github.com/user-attachments/assets/3f5baa59-ed2e-4e94-8cf7-5e7e7d748c09" />
 
 ## Doğrulama
 
