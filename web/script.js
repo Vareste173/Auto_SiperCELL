@@ -89,10 +89,28 @@ function listeyiCiz() {
     // 4. Katman (Yenilik): agent analizi varsa göster -- yoksa (GEMINI_API_KEY
     // ayarlanmamışsa veya o IP için agent çağrısı atlanmışsa) hiçbir şey
     // basılmaz, kart normal şekilde görünmeye devam eder.
+    //
+    // agent_denetim_durumu, 3. (Denetim/Güvenlik) Agent'ın verdiği karardır:
+    // ONAYLANDI (Tavsiye Agent'ın önerisi orantılı bulundu), DUZELTILDI
+    // (öneri uygun değildi, Denetim Agent tarafından düzeltildi) veya
+    // REDDEDILDI (sabit kural filtresi yasaklı bir ifade buldu, öneri
+    // tamamen güvenli bir yedekle değiştirildi). Küçük bir rozetle gösterilir.
+    const denetimRozetleri = {
+      ONAYLANDI: { etiket: "✓ Denetimden geçti", sinif: "denetim-onaylandi" },
+      DUZELTILDI: { etiket: "✎ Denetim tarafından düzeltildi", sinif: "denetim-duzeltildi" },
+      REDDEDILDI: { etiket: "⚠ Güvenlik filtresi devrede", sinif: "denetim-reddedildi" },
+    };
+    const denetimBilgisi = denetimRozetleri[satir.agent_denetim_durumu];
+
     const agentBolumu = satir.agent_aciklama
       ? `
       <div class="agent-analiz">
-        <div class="agent-baslik">🤖 Yapay Zeka Analizi (Gemini)</div>
+        <div class="agent-baslik-satiri">
+          <span class="agent-baslik">🤖 Yapay Zeka Analizi (Gemini)</span>
+          ${denetimBilgisi
+            ? `<span class="denetim-rozeti ${denetimBilgisi.sinif}">${denetimBilgisi.etiket}</span>`
+            : ""}
+        </div>
         <p class="agent-aciklama">${metniKacisla(satir.agent_aciklama)}</p>
         ${satir.agent_tavsiye
           ? `<ul class="agent-tavsiye">${tavsiyeMaddeleriOlustur(satir.agent_tavsiye)}</ul>`
