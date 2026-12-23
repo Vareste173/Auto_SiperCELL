@@ -83,8 +83,8 @@ def _risk_sonuclarini_json_icin_hazirla(risk_sonuclari: dict[str, dict]) -> list
 
 def _agent_analizlerini_ekle(ip_sonuclari: list[dict]) -> None:
     """
-    4. KATMAN (Yenilik): ORTA ve YUKSEK riskli her IP için Triyaj Agent +
-    Tavsiye Agent zincirini çalıştırır, sonucu ilgili sözlüğe ekler.
+    4. KATMAN (Yenilik): ORTA ve YUKSEK riskli her IP için Triyaj + Tavsiye +
+    Denetim Agent zincirini çalıştırır, sonucu ilgili sözlüğe ekler.
 
     TASARIM KARARI: Sadece ORTA/YUKSEK seviyesi için çalışır -- DUSUK
     riskli onlarca IP için LLM çağırmak hem gereksiz hem yavaş olurdu.
