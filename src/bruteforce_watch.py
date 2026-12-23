@@ -15,6 +15,19 @@ Veri modeli artık bir alan daha içeriyor: "basarili" (True/False).
 Gerçek hayatta bu, bir SSH/FTP/router paneli giriş denemesi gibi düşünülebilir:
 Biri şifreni bilmeden art arda 50 farklı şifre deniyorsa, bunların çoğu
 "basarili: False" olarak loglanır.
+
+GÜNCELLEME (port çeşitliliği ayrımı):
+Gerçek ağ testinde (bkz. docs/SONUCLAR.md, "Sonuç 1") bir nüans bulduk:
+canli_akis.py her yeni bağlantıyı "basarili: False" kabul ettiği için, bir
+port TARAMASI (çok sayıda FARKLI porta tek seferlik istek) da, saf haliyle,
+bu modülün gözünden "çok sayıda başarısız deneme" gibi görünüyordu -- bu
+yüzden port taraması hem port_scan_watch hem bruteforce_watch tarafından
+aynı anda (gereksiz yere) tetikleniyordu. Gerçek bir brute-force ise AYNI
+hedefe (genelde tek bir port, örn. 22) tekrar tekrar denemedir, farklı
+farklı portlara değil. Bu yüzden artık pencere içindeki denemelerin ne
+kadarının FARKLI porta gittiğine de bakıyoruz: çeşitlilik oranı yüksekse
+(yani denemelerin çoğu farklı bir porta gidiyorsa), bu bir tarama imzasıdır,
+brute-force olarak SAYILMAZ.
 """
 
 from collections import defaultdict
@@ -24,6 +37,7 @@ def tespit_et(
     olaylar: list[dict],
     esik_basarisiz_sayisi: int = 5,
     zaman_penceresi_sn: float = 30.0,
+    azami_port_cesitliligi_orani: float = 0.3,
 ) -> list[dict]:
     """
     olaylar: [{"src_ip": "...", "dst_port": 22, "zaman": ..., "basarili": False}, ...]
@@ -33,11 +47,14 @@ def tespit_et(
     2. Sadece BAŞARISIZ denemeleri filtrele (başarılı girişler bizi ilgilendirmiyor).
     3. Kayan pencere ile: belirli bir zaman aralığında (örn. 30 sn) kaç
        başarısız deneme olmuş, say.
-    4. Bu sayı eşiği (örn. 5 başarısız deneme) geçerse -> brute-force şüphesi.
+    4. Bu sayı eşiği (örn. 5 başarısız deneme) geçerse VE pencere içindeki
+       denemelerin çoğu AYNI (veya az sayıda farklı) porta gidiyorsa ->
+       brute-force şüphesi.
 
-    NOT: Burada "farklı port" değil, "toplam başarısız deneme sayısı"nı
-    sayıyoruz. Çünkü saldırgan genelde AYNI porta (örn. 22) tekrar tekrar
-    denemeler yapar, farklı farklı portlara değil.
+    `azami_port_cesitliligi_orani` (varsayılan 0.3): pencere içindeki farklı
+    port sayısının, toplam deneme sayısına oranı bu değeri AŞARSA, bu artık
+    "tek hedefe tekrarlanan deneme" değil, bir tarama imzasıdır -- brute-force
+    olarak sayılmaz (port_scan_watch zaten bunu ayrıca yakalar).
 
     Döndürür: tespit edilen şüpheli olayların listesi.
     """
@@ -68,12 +85,22 @@ def tespit_et(
                 if pencere_baslangic <= o["zaman"] <= pencere_bitis
             ]
 
-            # Adım 4: eşik kontrolü (burada "farklı" sayma yok, direkt adet sayıyoruz)
+            # Adım 4: eşik kontrolü + port çeşitliliği kontrolü
             if len(pencere_icindekiler) >= esik_basarisiz_sayisi:
+                farkli_portlar = {o["dst_port"] for o in pencere_icindekiler}
+                cesitlilik_orani = len(farkli_portlar) / len(pencere_icindekiler)
+
+                if cesitlilik_orani > azami_port_cesitliligi_orani:
+                    # Denemelerin çoğu farklı porta gidiyor -- bu bir tarama
+                    # imzası, brute-force değil. Bu pencereyi atla, bir
+                    # sonraki başarısız denemeden devam et.
+                    continue
+
                 sonuclar.append({
                     "src_ip": ip,
                     "tur": "BRUTEFORCE_SUPHESI",
                     "basarisiz_deneme_sayisi": len(pencere_icindekiler),
+                    "farkli_port_sayisi": len(farkli_portlar),
                     "pencere_baslangic": pencere_baslangic,
                     "hedef_port": olay["dst_port"],
                 })
