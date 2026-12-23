@@ -256,13 +256,45 @@ main {
   border-radius: 8px;
 }
 
+.agent-baslik-satiri {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
 .agent-baslik {
   font-size: 0.78rem;
   font-weight: 700;
   color: var(--accent);
   text-transform: uppercase;
   letter-spacing: 0.4px;
-  margin-bottom: 6px;
+}
+
+/* 3. Agent (Denetim/Güvenlik) kararı rozeti */
+.denetim-rozeti {
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.denetim-onaylandi {
+  background: var(--dusuk-bg);
+  color: var(--dusuk);
+}
+
+.denetim-duzeltildi {
+  background: var(--orta-bg);
+  color: var(--orta);
+}
+
+.denetim-reddedildi {
+  background: var(--yuksek-bg);
+  color: var(--yuksek);
 }
 
 .agent-aciklama {
