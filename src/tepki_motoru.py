@@ -24,6 +24,7 @@ hem de SADECE kendi kontrolünüzdeki bir test ağında/cihazda yapılması
 gereken bir şeydir.
 """
 
+import subprocess
 import time
 
 
@@ -31,8 +32,69 @@ import time
 SEVIYE_AKSIYONU = {
     "DUSUK": "IZLE",       # sadece logla, kullanıcıyı gereksiz yere rahatsız etme
     "ORTA": "UYAR",        # kullanıcıya bildirim gönder
-    "YUKSEK": "ENGELLE",   # kullanıcıya bildir + otomatik izolasyon (simüle)
+    "YUKSEK": "ENGELLE",   # kullanıcıya bildir + otomatik izolasyon (simüle VEYA gerçek)
 }
+
+# ARP tespitlerinde "ip" alanı, saldırganın kendi adresi DEĞİL, TAKLİT
+# EDİLEN kimliktir (genelde ağ geçidi, bkz. docs/SONUCLAR.md "ARP
+# sahteciliği — kim suçlu sorusunun farklı cevabı"). Bu yüzden gerçek
+# engelleme bu türler için ASLA uygulanmaz -- yoksa kendi ağ geçidinizi
+# bloke edersiniz. Sadece simülasyon mesajı üretilir.
+_ARP_TURLERI = {"ARP_MITM_SUPHESI", "ARP_SPOOF_SUPHESI"}
+
+
+def gercek_engelle(ip: str) -> bool:
+    """
+    GERÇEK ENGELLEME (opsiyonel -- bkz. tepki_ver'deki gercek_engelleme_etkin).
+
+    Verilen IP'den gelen trafiği GERÇEKTEN engeller: Linux'ta `iptables`
+    kullanarak bir DROP kuralı ekler. Artık sadece bir log satırı değil,
+    gerçekten çalışan bir güvenlik duvarı kuralıdır.
+
+    BİLİNÇLİ GÜVENLİK SINIRLARI:
+    - Bu fonksiyon hata FIRLATMAZ; iptables yoksa, sudo yetkisi yoksa veya
+      ortam Linux değilse sessizce False döner. Çağıran taraf (tepki_ver),
+      False dönerse eskisi gibi SİMÜLASYONA geri döner -- yani bu özellik
+      hiçbir ortamda sistemi kilitlemez veya çökertmez, sadece mevcut
+      ortam destekliyorsa devreye girer.
+    - SADECE kendi kontrolünüzdeki izole bir test ağında/VM'de kullanın.
+      Yetkiniz olmayan bir ağda veya üretim ağında gerçek trafik engelleme
+      ciddi sonuçlara yol açabilir.
+
+    Döndürür: kural başarıyla eklendiyse (veya zaten varsa) True, aksi
+    halde False.
+    """
+    try:
+        # Önce kural zaten var mı diye kontrol et (tekrar tekrar eklememek için)
+        zaten_var = subprocess.run(
+            ["sudo", "iptables", "-C", "INPUT", "-s", ip, "-j", "DROP"],
+            capture_output=True, timeout=5,
+        )
+        if zaten_var.returncode == 0:
+            return True
+
+        ekleme = subprocess.run(
+            ["sudo", "iptables", "-I", "INPUT", "-s", ip, "-j", "DROP"],
+            capture_output=True, timeout=5,
+        )
+        return ekleme.returncode == 0
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        return False
+
+
+def engeli_kaldir(ip: str) -> bool:
+    """
+    gercek_engelle() ile eklenen DROP kuralını kaldırır (geri alma / unblock).
+    Aynı şekilde hata fırlatmaz, başarısızlıkta sessizce False döner.
+    """
+    try:
+        kaldirma = subprocess.run(
+            ["sudo", "iptables", "-D", "INPUT", "-s", ip, "-j", "DROP"],
+            capture_output=True, timeout=5,
+        )
+        return kaldirma.returncode == 0
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        return False
 
 
 def aksiyon_belirle(seviye: str) -> str:
@@ -102,11 +164,19 @@ def olay_kaydet(mesaj: str, dosya_yolu: str = "olay_kayitlari.log") -> None:
 def tepki_ver(
     risk_sonuclari: dict[str, dict],
     dosya_yolu: str = "olay_kayitlari.log",
+    gercek_engelleme_etkin: bool = False,
 ) -> None:
     """
     Her IP için: bildirim metni üretir, konsola yazdırır ve log dosyasına
-    kaydeder. YUKSEK seviyede ayrıca "otomatik izolasyon" kararını simüle
-    edip onu da loglar.
+    kaydeder. YUKSEK seviyede ayrıca otomatik izolasyon kararı üretir.
+
+    `gercek_engelleme_etkin` (varsayılan False -- GERİYE UYUMLU): kapalıyken
+    izolasyon eskisi gibi sadece SİMÜLE edilir (yalnızca loglanır). True
+    verilirse, ARP KAYNAKLI OLMAYAN YUKSEK riskli IP'ler için `gercek_engelle()`
+    ile GERÇEK bir iptables DROP kuralı eklenmeye çalışılır; bu başarısız
+    olursa (ortam desteklemiyorsa) otomatik olarak simülasyona geri döner,
+    hiçbir zaman hata fırlatıp programı durdurmaz. ARP tespitlerinde gerçek
+    engelleme BİLİNÇLİ OLARAK hiç denenmez (bkz. _ARP_TURLERI notu).
     """
     siralanmis = sorted(risk_sonuclari.items(), key=lambda x: x[1]["puan"], reverse=True)
 
@@ -120,10 +190,34 @@ def tepki_ver(
         olay_kaydet(metin.replace("\n", " | "), dosya_yolu)
 
         if aksiyon_belirle(bilgi["seviye"]) == "ENGELLE":
-            izolasyon_mesaji = (
-                f"[SİMÜLASYON] {ip} otomatik izolasyona alındı "
-                f"(gerçek ağda uygulanmadı -- bu MVP'nin kapsamı dışında)."
-            )
+            arp_kaynakli = bool(bilgi["tetiklenen_turler"] & _ARP_TURLERI)
+
+            if gercek_engelleme_etkin and arp_kaynakli:
+                izolasyon_mesaji = (
+                    f"[SİMÜLASYON] {ip} için gerçek engelleme BİLİNÇLİ OLARAK "
+                    f"atlandı (ARP tespitinde bu alan taklit edilen kimliktir, "
+                    f"saldırganın kendisi değil -- gerçek engelleme kendi ağ "
+                    f"geçidinizi bloke edebilirdi)."
+                )
+            elif gercek_engelleme_etkin:
+                basarili = gercek_engelle(ip)
+                if basarili:
+                    izolasyon_mesaji = (
+                        f"[GERÇEK] {ip} gerçekten engellendi "
+                        f"(iptables DROP kuralı eklendi)."
+                    )
+                else:
+                    izolasyon_mesaji = (
+                        f"[SİMÜLASYON] {ip} otomatik izolasyona alındı "
+                        f"(gerçek engelleme denendi ama ortam desteklemedi -- "
+                        f"iptables/sudo bulunamadı veya izin verilmedi)."
+                    )
+            else:
+                izolasyon_mesaji = (
+                    f"[SİMÜLASYON] {ip} otomatik izolasyona alındı "
+                    f"(gerçek ağda uygulanmadı -- bu MVP'nin kapsamı dışında)."
+                )
+
             print(izolasyon_mesaji)
             olay_kaydet(izolasyon_mesaji, dosya_yolu)
 
