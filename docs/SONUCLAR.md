@@ -406,17 +406,129 @@ güncel alternatifi (`gemini-3.5-flash-lite`) önerdi. Bu modelle zincir
 başarıyla çalıştı ve iki agent'ın çıktısı da web arayüzündeki ilgili
 risk kartına ("🤖 Yapay Zeka Analizi") eklendi.
 
+## Kullanıcı Testi (Mini Kullanılabilirlik Pilotu)
+
+Teknik doğrulamanın yanında, web panelinin ve 4. Katman (agent) açıklamalarının
+gerçekten anlaşılır olup olmadığını ölçmek için küçük ölçekli bir kullanılabilirlik
+pilotu yapıldı: **5 kişiye** (oda arkadaşları, teknik güvenlik bilgisi olmayan
+kullanıcılar) web panelindeki risk kartları ve agent'ın ürettiği açıklama/tavsiye
+metinleri gösterildi.
+
+**Sonuç:** 5 kişinin **tamamı**, ekrandaki bilgiye bakarak o an için yapılması
+gereken kısa vadeli aksiyonu (örn. "modemin fişini çek", "bu cihazdan bankacılık
+işlemi yapma") doğru şekilde anladığını belirtti. Bu, 4. Katman'ın tasarım amacını
+(ham teknik tespiti, teknik bilgisi olmayan bir kullanıcının anlayıp aksiyona
+geçebileceği bir dile çevirmek) doğrulayan ilk somut, gerçek kullanıcı bulgusudur.
+
+**Sınır:** Bu, gerçek bir saldırı sırasında alınan bir geri bildirim değil, panelin
+göründüğü haliyle (önceden üretilmiş örnek veri) bir kullanılabilirlik testidir;
+katılımcı sayısı küçüktür ve rastgele seçilmemiştir. Daha büyük ölçekli, gerçek
+saldırı senaryolarını da içeren bir pilot, sonraki adım olarak planlanmaktadır.
+
+## Sonradan Tamamlanan 4 İyileştirme
+
+Önceki sürümde "Sonraki Adımlar" olarak listelenen dört madde, VM gerçek
+ağ testinden sonra ayrı bir çalışma turunda tamamlandı ve her biri hem
+kendi başına hem de tam regresyon testiyle (`coklu_test.py`, `pipeline.py`)
+doğrulandı.
+
+### 1. Port çeşitliliğine bakarak tarama/brute-force ayrımı
+
+"Sonuç 1" bölümünde belgelenen gerçek bulgu (bir `nmap` taramasının hem
+port taraması hem brute-force olarak çifte tetiklenmesi) `bruteforce_watch.py`'ye
+eklenen bir **port çeşitliliği oranı** kontrolüyle giderildi: bir zaman
+penceresi içindeki başarısız denemeler, eğer çok sayıda **farklı** porta
+dağılmışsa (oran > %30), artık brute-force olarak değil, sadece port
+taraması olarak sınıflandırılıyor (tek bir hedef porta yoğunlaşan gerçek
+brute-force saldırıları etkilenmedi). Regresyon sonrası doğrulanan somut
+kazanım: saf port tarayıcı IP'ler (`10.0.0.50/51/52`), önceden çifte
+sayım yüzünden yanlışlıkla `85/YUKSEK` alıyordu, düzeltme sonrası doğru
+şekilde `30/ORTA` alıyor — Recall %100 olarak korundu.
+
+### 2. Risk puanına zaman bazlı sönme (decay)
+
+`risk_engine.py`'ye **isteğe bağlı** (varsayılan kapalı) bir üstel sönme
+mekanizması eklendi: `risk_hesapla(..., simdi=time.time())` çağrıldığında,
+her IP'nin puanı son görülme zamanından bu yana geçen süreye göre
+yarı-ömür (varsayılan 30 dakika) esasıyla azalır — 30 dakika sonra puan
+yarıya, 5 saat (10 yarı ömür) sonra pratik olarak sıfıra iner. "Kritik tür"
+kuralı (ARP/DNS her zaman YUKSEK) da aynı süreyle sınırlandırıldı; çok
+eski bir ARP tespiti artık sonsuza dek YUKSEK'te kilitli kalmıyor.
+Decay'in **varsayılan olarak kapalı** olması bilinçli bir tasarım kararı:
+yapay test verisi (`traffic_simulator.py`) gerçek epoch zaman damgası
+değil küçük göreli sayılar kullanıyor; `simdi` parametresi verilmediği
+sürece sistem eskisi gibi davranıyor, böylece tüm mevcut test paketi
+(Precision/Recall/F1 sonuçları dahil) hiç bozulmadı. Decay, ileride
+`canli_akis.py` sürekli/canlı modda çalıştırıldığında `simdi=time.time()`
+ile devreye alınacak.
+
+### 3. Üçüncü agent: Denetim/Güvenlik Agent
+
+4. Katman'daki agent zinciri 2'den 3 LLM çağrısına çıkarıldı: Triyaj →
+Tavsiye → **Denetim Agent**. Denetim Agent, Tavsiye Agent'ın ürettiği
+metni bir LLM'e tekrar göstererek "bu tavsiye, bildirilen risk seviyesiyle
+orantılı mı, yasa dışı/tehlikeli bir karşı-eylem öneriyor mu" sorusunu
+sorduruyor ve onaylıyor / düzeltiyor. Önemli bir güvenlik katmanı: Denetim
+Agent'ın kendisi de kör güvenilmiyor — önce **sabit, değiştirilemez bir
+Python anahtar kelime filtresi** (`YASAKLI_IFADELER`: "karşı saldır",
+"hackle", "intikam" vb.) çalışıyor; bu filtre bir eşleşme bulursa LLM'e
+hiç sorulmadan tavsiye reddedilip sabit, güvenli bir yedek metinle
+değiştiriliyor. Böylece zincirin en az bir halkası kural tabanlı ve
+LLM'in olası halüsinasyonundan tamamen bağımsız kalıyor — projenin baştan
+beri sürdürdüğü "nihai karar her zaman kural tabanlı motordan gelir"
+felsefesiyle tutarlı. Web panelinde her risk kartına, denetim sonucunu
+gösteren küçük bir rozet eklendi (✓ Denetimden geçti / ✎ Düzeltildi /
+⚠ Güvenlik filtresi devrede).
+
+### 4. Gerçek engelleme mekanizması (izole test ağında)
+
+`tepki_motoru.py`'ye, YUKSEK seviyeli IP'ler için artık sadece simüle
+değil, **gerçekten** `iptables` ile bir DROP kuralı ekleyebilen
+(`gercek_engelleme_etkin=True` ile isteğe bağlı olarak açılan) bir
+fonksiyon eklendi. Varsayılan davranış (`gercek_engelleme_etkin=False`)
+tamamen değişmeden kalıyor — tüm mevcut sistem, bu bayrak açıkça
+etkinleştirilmeden eskisi gibi simüle modda çalışmaya devam ediyor.
+İki güvenlik sınırı bilinçli olarak eklendi:
+- **ARP istisnası:** ARP tespitlerinde "ip" alanı saldırganın kendisi
+  değil, **taklit edilen kimliktir** (genelde ağ geçidi) — bu yüzden
+  ARP kaynaklı tespitler gerçek engellemeye hiçbir zaman dahil edilmez
+  (yoksa sistem kendi ağ geçidini bloke edip kendi kendine DoS
+  uygulayabilirdi); bu IP'ler için her zaman simüle mesajı üretilir.
+- **Sessiz geri düşüş (graceful fallback):** `iptables`/`sudo` komutu
+  bulunamazsa veya başarısız olursa (ör. yetkisiz bir ortamda), fonksiyon
+  hata fırlatmadan `False` döner ve sistem otomatik olarak simülasyon
+  moduna geri düşer.
+- Bu özellik yalnızca **kendi izole VM test ağında**, kullanıcının kendi
+  kararıyla açılmak üzere tasarlanmıştır; gerçek/üretim bir ağda
+  kullanılmamalıdır.
+
+Sandbox'ta `iptables -I/-C/-D INPUT -s <test-ip> -j DROP` döngüsü
+(ekleme → doğrulama → kaldırma) uçtan uca test edildi ve temiz çalıştığı
+doğrulandı; ayrıca aynı senaryoda bir ARP tespitli IP'nin gerçek
+engellemeye hiç girmediği, sadece bilinçli simüle mesajı ürettiği
+doğrulandı.
+
+### Dördü birlikte: son regresyon sonucu
+
+Dört değişiklik birlikte, tüm test paketi üzerinden tekrar koşturuldu:
+`coklu_test.py` (20 tekrar) Recall %100.00 (std sapma %0.00) olarak
+sabit kaldı, Precision ortalaması %77-81 bandında (önceki sürümle
+tutarlı doğal varyans içinde) kaldı; `pipeline.py`'nin doğrulama adımında
+**11 gerçek saldırgan IP'nin tamamı** hâlâ "YAKALANDI" olarak işaretlendi,
+hiçbiri kaçırılmadı.
+
 ## Sonraki Adımlar
 
-1., 2., 3. ve 4. Katman (agent) tamamlandı; web arayüzü tamamlandı;
-5 tespit modülünün tamamı hem yapay veri hem gerçek ağda doğrulandı.
-Bilinçli olarak MVP kapsamı dışında bırakılan konular:
-- Risk puanına zaman bazlı sönme (decay) eklenmesi.
-- Gerçek engelleme/izolasyon mekanizması (modem/router entegrasyonu) —
-  şu an simüle ediliyor.
-- Port çeşitliliğine bakarak tarama/brute-force ayrımının netleştirilmesi.
-- Üçüncü bir agent (Denetim/Güvenlik Agent) ile Tavsiye Agent'ın
-  önerilerinin bir politika kuralına göre denetlenmesi — zaman
-  kısıtı nedeniyle bu sürüme dahil edilmedi.
+1., 2., 3. ve 4. Katman (agent, artık 3 alt-agent'lı) tamamlandı; web
+arayüzü tamamlandı; 5 tespit modülünün tamamı hem yapay veri hem gerçek
+ağda doğrulandı; yukarıdaki 4 iyileştirme de tamamlanıp doğrulandı.
+Kalan, bilinçli olarak bu sürümün kapsamı dışında bırakılan konular:
+- ARP ve DNS modüllerinin **sürekli/canlı** modda (tek seferlik test
+  betikleri değil, `canli_akis.py` ile 7/24 çalışan bir servis olarak)
+  çalıştırılması.
+- Gerçek bir modem/router firmware'ine entegrasyon (şu an sadece bir
+  Linux test makinesinde `iptables` ile çalışıyor).
+- Daha büyük ölçekli, rastgele seçilmiş bir kullanılabilirlik pilotu
+  (şu anki pilot 5 kişilik ve kolaylık örneklemesi).
 
 Bu belge, yarışma başvurusu öncesindeki son teknik durumu yansıtmaktadır.
