@@ -3,8 +3,6 @@
 **Ev ve küçük işletme ağları için otomatik tehdit tespit, bağlamlandırma, tepki ve
 yapay zekâ destekli açıklama sistemi.**
 
-> Turkcell "Yarının Teknoloji Liderleri" Proje Yarışması — Siber Güvenlik ve
-> Dijital Güven teması için geliştirilmiştir.
 
 ## Problem
 
