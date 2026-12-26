@@ -140,3 +140,7 @@ multi-agent sistem kurma konularında uygulamalı deneyim kazanılmıştır.
 ## Lisans
 
 MIT — bkz. [LICENSE](LICENSE)
+
+## Lisans
+
+MIT — bkz. [LICENSE](LICENSE)
