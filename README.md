@@ -1,8 +1,11 @@
 # Auto_SiperCELL
 
 **Ev ve küçük işletme ağları için otomatik tehdit tespit, bağlamlandırma, tepki ve
-yapay zekâ destekli açıklama sistemi.**
+çok ajanlı yapay zekâ destekli açıklama sistemi.**
 
+> Hedef: bu mantığın ayrı bir kutuya değil, **ISP'nin sağladığı modeme gömülü**
+> bir hizmet olarak sunulabilmesi — kullanıcının ek bir cihaz satın almasına
+> gerek kalmadan, tamamen Türkçe.
 
 ## Problem
 
@@ -12,8 +15,23 @@ temel bir firewall ve bağlı cihaz listesi sunar, ama:
 - Tehdit tespiti **manuel**dir — kullanıcı modem paneline girip kendisi bakmalı.
 - Şüpheli davranış (port taraması, tekrarlanan başarısız giriş denemesi, ARP/DNS
   sahteciliği belirtisi) **otomatik olarak işaretlenmez.**
-- Piyasadaki otomatik çözümler (Firewalla, Fing vb.) **ayrı bir donanım** gerektirir,
-  Türkçe değildir ve Türkiye kullanıcısına göre tasarlanmamıştır.
+- Piyasadaki otomatik çözümler (Firewalla, Fing vb.) ağdaki tüm cihazları
+  korur, ama **ayrı bir donanım satın almayı gerektirir**, çoğu zaman pahalıdır,
+  Türkçe değildir ve Türkiye kullanıcısının alışkanlıklarına göre tasarlanmamıştır.
+
+Küresel bir tüketici araştırmasına göre kullanıcıların %10'u ev ağını güvene almak
+için hiçbir zaman proaktif bir önlem almamış, %30'u ise ev ağlarına yönelik siber
+saldırıların yaygın olduğuna katılmıyor (NETGEAR, 2024) — yani bu farkındalık
+boşluğu gerçek ve yaygın.
+
+## Neden farklı?
+
+| | Auto_SiperCELL | Firewalla / Fing |
+|---|---|---|
+| Ek donanım gerekli mi? | ❌ Hayır — ISP'nin modemine gömülü | ✅ Evet — ayrı bir kutu |
+| Dil / arayüz | Türkçe, teknik olmayan kullanıcıya göre | İngilizce ağırlıklı |
+| Teknik çıktıyı yorumlar mı? | ✅ 3 ajanlı LLM zinciri sade açıklama üretir | ❌ Ham teknik uyarı |
+| Güvenlik kararı LLM'e mi bağlı? | ❌ Hayır — nihai karar kural tabanlı risk motorundan gelir | — |
 
 ## Çözüm: 4 Katmanlı Mimari
 
@@ -22,23 +40,33 @@ temel bir firewall ve bağlı cihaz listesi sunar, ama:
 │ 1. ALGILA (Detection)                                  │
 │    Ağ trafiğini pasif izler: port taraması, ARP/DNS    │
 │    sahteciliği, brute-force, trafik hacmi anomalisi.   │
+│    (Port çeşitliliği oranıyla tarama/brute-force ayrımı)│
 ├───────────────────────────────────────────────────────┤
 │ 2. BAĞLAMLA (Correlation)                              │
 │    Dağınık ham sinyalleri IP bazında birleştirip       │
 │    0-100 arası bir risk puanı ve seviyesi üretir.      │
+│    Zaman bazlı sönme (decay): eski tespitlerin etkisi  │
+│    yarı-ömür esasıyla azalır.                          │
 ├───────────────────────────────────────────────────────┤
 │ 3. TEPKİ VER (Response)                                │
-│    Risk seviyesine göre otomatik aksiyon (izle/uyar/   │
-│    engelle-simülasyonu) ve kanıta dayalı bildirim.     │
+│    Risk seviyesine göre otomatik aksiyon ve kanıta     │
+│    dayalı bildirim. İzole test ağında iptables ile     │
+│    gerçek (opsiyonel) engelleme de desteklenir.        │
 ├───────────────────────────────────────────────────────┤
-│ 4. AÇIKLA ( Gemini Agent Zinciri)              │
-│    Triyaj Agent + Tavsiye Agent: ham teknik veriyi      │
-│    sade Türkçe açıklama ve somut tavsiyeye çevirir.     │
+│ 4. AÇIKLA (Gemini — 3 Ajanlı Zincir)                   │
+│    Triyaj → Tavsiye → Denetim: ham teknik veriyi sade  │
+│    Türkçe açıklama ve somut tavsiyeye çevirir; Denetim │
+│    Agent, tavsiyenin güvenli/orantılı olduğunu hem     │
+│    sabit bir kural filtresiyle hem ikinci bir LLM       │
+│    çağrısıyla denetler.                                │
 └───────────────────────────────────────────────────────┘
 ```
 
-Hedef: bu mantığın ayrı bir kutuya değil, **ISP'nin sağladığı modeme gömülü**
-bir hizmet olarak sunulabilmesi — kullanıcının ek bir cihaz almasına gerek kalmadan.
+Önemli tasarım ilkesi: **LLM hiçbir zaman güvenlik kararı vermez.** Nihai aksiyon
+(izle/uyar/engelle) her zaman kural tabanlı risk motorundan gelir; agent katmanı
+yalnızca açıklama ve tavsiye üretir, ve bu tavsiye de ayrıca denetlenir. Bu sayede
+halüsinasyonlu/hatalı bir LLM çıktısı sistemin güvenlik kararını hiçbir zaman
+etkileyemez.
 
 ## Web Paneli
 
@@ -61,19 +89,29 @@ devreye girmez:
 Sistem iki aşamada test edilmiştir:
 
 1. **Etiketli yapay trafik** üzerinde 20 tekrarlı istatistiksel test — ortalama
-   %100 Recall, %80.9 Precision, %89.1 F1 skoru.
+   %100 Recall, ~%78-81 Precision, ~%87-89 F1 skoru.
 2. **İzole bir VirtualBox sanal ağında gerçek saldırı araçlarıyla** (nmap port
    taraması, hydra SSH brute-force, elle hazırlanmış sahte ARP/DNS paketleri)
    canlı doğrulama — 4 saldırı türünün tamamı doğru risk seviyesinde yakalandı.
 
-Detaylı sonuçlar, bulunan/düzeltilen gerçek hatalar ve tasarım kararları için bkz.
+Ayrıca küçük ölçekli bir kullanılabilirlik pilotu yapılmıştır: 5 kişiye web
+panelindeki risk kartları ve agent tavsiyeleri gösterilmiş, tamamı o an için
+yapılması gereken kısa vadeli aksiyonu doğru şekilde anladığını belirtmiştir.
+
+Detaylı sonuçlar, tasarım kararları ve dört ek iyileştirmenin (decay, port
+çeşitliliği ayrımı, Denetim Agent, gerçek engelleme) doğrulama süreci için bkz.
 [docs/SONUCLAR.md](docs/SONUCLAR.md).
 
 ## Kapsam dışı (şimdilik)
 
 - Gerçek bir Turkcell modemine gömülü üretim entegrasyonu (vizyon aşaması)
-- Gerçek engelleme/izolasyon mekanizması (şu an simüle ediliyor)
+- ARP/DNS modüllerinin sürekli/canlı bir servis olarak (7/24) çalıştırılması —
+  şu an test betikleri ile çalıştırılıyor
 - Mobil uygulama (ilk sürüm: terminal + web paneli)
+
+> Not: gerçek engelleme mekanizması artık **opsiyonel** olarak mevcut (bkz. 3.
+> Katman) — varsayılan olarak kapalıdır ve yalnızca kendi izole test ağınızda,
+> bilinçli olarak açılmak üzere tasarlanmıştır; gerçek/üretim bir ağda kullanmayın.
 
 ## Test ortamı
 
@@ -94,9 +132,11 @@ python3 -m http.server 8000    # tarayıcıda http://localhost:8000
 
 Medine Gül Enser — Yazılım Mühendisliği, 3. sınıf
 
+Bu proje, geliştiricinin siber güvenlik alanındaki ilk projesidir; süreç boyunca
+ağ güvenliği üzerine çevrimiçi eğitimler alınarak ve kendi kendine araştırılarak
+öğrenilmiş, scapy ile paket analizi, ARP/DNS/TCP protokolleri ve LLM tabanlı
+multi-agent sistem kurma konularında uygulamalı deneyim kazanılmıştır.
+
 ## Lisans
 
 MIT — bkz. [LICENSE](LICENSE)
-
-
-
